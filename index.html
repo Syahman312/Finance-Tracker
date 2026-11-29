@@ -84,7 +84,7 @@ main.swl{animation:swl .3s cubic-bezier(.2,.8,.2,1) both}main.swr{animation:swr 
 .plw{gap:6px}.plw input{flex:1;min-width:0;margin:4px 0}.plw button{width:auto;margin:4px 0;white-space:nowrap;padding:9px 12px}.pli{display:block;color:var(--mut);margin:-2px 2px 4px}
 .spr{gap:6px;margin:4px 0}.spr input{margin:0;flex:1;min-width:0}.plr{padding:9px 0;border-top:1px solid #8882;cursor:pointer}.plr:first-child{border-top:0}
 .card.acc{cursor:pointer}
-.ovw{margin:12px 0}.ovsw{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;gap:10px}.ovsw::-webkit-scrollbar{display:none}.ovsl{flex:0 0 100%;scroll-snap-align:center}.ovsl .wst{margin:0}.ovdt{display:flex;justify-content:center;gap:5px;margin:8px 0}.ovdt i{width:6px;height:6px;border-radius:3px;background:#8886;transition:width .2s}.ovdt i.on{width:18px;background:var(--fg)}.ovw .dh a{font-size:13px;cursor:pointer}
+.ovw{margin:12px 0}.ovsw{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;gap:10px}.ovsw::-webkit-scrollbar{display:none}.ovsl{flex:0 0 100%;scroll-snap-align:center}.ovsl .wst{margin:0}.ovdt{display:flex;justify-content:center;align-items:center;gap:5px;margin:8px 0}.ovar{display:none;cursor:pointer;width:30px;height:30px;border-radius:15px;border:1px solid #8884;text-align:center;line-height:28px;margin:0 8px}.ovlb{display:none;text-align:center}.ovd{display:none}.ovbar{display:block;height:6px;border-radius:3px;background:#8883;margin:6px 0 2px}.ovbar>i{display:block;height:100%;border-radius:3px;background:var(--fg)}.ovp .row3{margin-top:10px;background:#8881;border-radius:12px;padding:10px}.ovp .row3 b{display:block;margin-top:2px}.ovdt i{width:6px;height:6px;border-radius:3px;background:#8886;transition:width .2s}.ovdt i.on{width:18px;background:var(--fg)}.ovw .dh a{font-size:13px;cursor:pointer}
 .gdn{font-size:12px;font-weight:600;padding:2px 8px;border-radius:9px;background:rgba(34,197,94,.15);color:#22c55e;margin-left:6px;white-space:nowrap;cursor:pointer}
 .wst{display:flex;flex-direction:column;margin:10px 0}
 .wc{border-radius:18px;padding:14px 16px 28px;margin-top:-16px;background:var(--wc);background:linear-gradient(135deg,color-mix(in srgb,var(--wc),#fff 18%),var(--wc) 45%,color-mix(in srgb,var(--wc),#000 28%));box-shadow:0 -3px 14px rgba(0,0,0,.35);cursor:pointer}
@@ -236,7 +236,8 @@ html,body{overscroll-behavior-y:contain}
  .tgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.tgrid>.card:first-child{grid-column:1/-1}
  .fab{bottom:28px;right:max(24px,calc((100vw - 232px - 1000px)/2 - 72px))}
  #toast{bottom:28px;left:calc(50% + 116px)}
- .modal>div{margin-top:8vh}}
+ .modal>div{margin-top:8vh}
+ .ovtop,.ovbot{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:20px;align-items:start}.ovbot{grid-template-columns:minmax(0,7fr) minmax(0,5fr);margin-top:14px}.ovd{display:block}.ovar,.ovlb{display:inline-block}.ovlb{display:block}.ovp{margin:0}}
 @media (min-width:1500px){header,main{max-width:1120px}.fab{right:max(24px,calc((100vw - 232px - 1120px)/2 - 72px))}}
 </style></head><body>
 <div id="app"></div><div id="lock" role="dialog" aria-label="Unlock Ledger"><div style="font-size:44px">🔒</div><b>Enter your PIN</b><input id="pin_in" type="password" inputmode="numeric" autocomplete="off" maxlength="8" onkeyup="if(this.value.length>=4)unlock(this.value)"><small id="pin_msg"></small><a onclick="pinForgot()" style="font-size:13px;color:var(--mut);cursor:pointer">Forgot PIN?</a></div><div id="m" class="modal" role="dialog"></div><div id="p" class="modal" style="z-index:10"></div>
@@ -251,7 +252,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-11-29.12',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-11-29.13',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -1782,13 +1783,26 @@ let ex='';if(big){const T=TX().filter(t=>t.acc==a.id&&!t.tr&&!t.set&&t.date.slic
 ex=`<small style="opacity:.75">${acSub(a,b)}</small><div class="wbal">${amt(v,neg)}</div>${i?`<div>${dueTag(i)}</div>`:''}<div class="fl" style="margin-top:12px"><div><small style="opacity:.7">Income this month</small><br><b>${money(inc)}</b></div><div style="text-align:right"><small style="opacity:.7">Spent this month</small><br><b>${money(out)}</b></div></div><small style="opacity:.6;display:block;margin-top:10px">Tap for records, transfer, pay and more ›</small>`}
 return`<div class="wc ${big?'wbig':''}" ${lt?'data-l':''} style="--wc:${c};color:${lt?'#111':'#fff'}" onclick="${big?`acSheet('${a.id}')`:`WSEL['${g}']='${a.id}';render()`}"><div class="fl"><span class="wlg">${lg(a)}</span><b style="flex:1;min-width:0;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(a.name)}</b>${big?'':amt(v,neg)}</div>${ex}</div>`}).join('')}</div>`}
 // overview: debit + credit cards as one wallet, with the front card's last 3 records
-function ovWal(){const L=S.accs.filter(a=>grp(a)=='debit'||grp(a)=='credit');if(!L.length)return'';const i0=Math.max(0,L.findIndex(a=>a.id==WSEL.ov));
-const rec=a=>{const R=TXA().filter(t=>t.acc==a.id||t.to==a.id).slice(-3).reverse();return R.length?recordsHtml(R,a.id).replace(/<div class="dh">.*?<\/div>/g,''):'<small>No records yet</small>'};
-return`<div class="ovw"><div class="ovsw" data-i="${i0}" onscroll="ovSw(this)">${L.map(a=>`<div class="ovsl">${wallet([a],'ov1')}</div>`).join('')}</div><div class="ovdt">${L.map((a,i)=>`<i class="${i==i0?'on':''}"></i>`).join('')}</div>
-${L.map((a,i)=>`<div class="ovrc" ${i==i0?'':'hidden'}><div class="dh"><b>Recent · ${esc(a.name)}</b><a onclick="fa='${a.id}';rv='r';go('tx')">See all ›</a></div>${rec(a)}</div>`).join('')}</div>`}
-// swipe: show the dot and recent list of the card in view, remember it for the next render
-function ovSw(el){const i=Math.round(el.scrollLeft/el.clientWidth);if(el.dataset.i==i)return;el.dataset.i=i;const w=el.parentNode,L=S.accs.filter(a=>grp(a)=='debit'||grp(a)=='credit');WSEL.ov=(L[i]||{}).id;
-w.querySelectorAll('.ovdt i').forEach((d,k)=>d.className=k==i?'on':'');w.querySelectorAll('.ovrc').forEach((d,k)=>d.hidden=k!=i)}
+function ovWal(){const L=S.accs.filter(a=>grp(a)=='debit'||grp(a)=='credit');if(!L.length)return'';const i0=Math.max(0,L.findIndex(a=>a.id==WSEL.ov)),n=L.length;
+const X=(i,h)=>`<div class="ovx" data-i="${i}" ${i==i0?'':'hidden'}>${h}</div>`,
+rec=a=>{const R=TXA().filter(t=>t.acc==a.id||t.to==a.id).slice(-5).reverse();return R.length?recordsHtml(R,a.id).replace(/<div class="dh">.*?<\/div>/g,''):'<small>No records yet</small>'},
+// desktop only: this month for the card in view, and where its money went
+pan=a=>{const T=TX().filter(t=>t.acc==a.id&&!t.tr&&!t.set&&t.date.slice(0,7)==ym),inc=T.filter(t=>t.amt>0).reduce((s,t)=>s+t.amt,0),out=-T.filter(t=>t.amt<0).reduce((s,t)=>s+t.amt,0),net=inc-out,
+od=S.rec.filter(r=>r.acc==a.id&&r.ty!='i'&&rcStat(r).s=='over')[0],st=od&&rcStat(od);
+return`<div class="card ovp"><div class="fl"><small>${MN[+ym.slice(5)-1]} ${ym.slice(0,4)} · <b>${esc(a.name)}</b></small></div><small>Net this month</small><h2 class="${net<0?'r':'g'}" style="margin:2px 0">${net<0?'−':'+'}${money(Math.abs(net))}</h2>
+${inc>0?`<small>${Math.max(0,Math.round(net/inc*100))}% of your income kept so far.</small><i class="ovbar"><i style="width:${Math.min(100,out/inc*100)}%"></i></i>`:''}
+<div class="row3"><div><small>Income</small><b class="g">${money(inc)}</b></div><div><small>Spent</small><b>${money(out)}</b></div><div><small>Entries</small><b>${T.length}</b></div></div>
+${od?`<div class="fl" style="margin-top:10px"><small>🔴 <b>${esc(od.name)}</b> is overdue · ${st.days} day${st.days==1?'':'s'} · ${money(st.k*od.amt)} outstanding</small><a onclick="go('rc')">View bills →</a></div>`:''}</div>`},
+cats=a=>{const m={};TX().filter(t=>t.acc==a.id&&!t.tr&&!t.set&&!isNC(t)&&t.amt<0&&t.date.slice(0,7)==ym).forEach(t=>m[t.cat]=(m[t.cat]||0)-t.amt);const f=famRows(m),tt=f.reduce((s,x)=>s+x.v,0);
+return`<div class="dh"><b>Spending by category · ${esc(a.name)}</b><a onclick="go('rp')">Reports ›</a></div><div class="card">${f.slice(0,6).map(x=>`<div class="fl" style="margin-top:8px"><span>${cbadge(x.main,22)} ${esc(x.main.name)}</span><b>${money(x.v)}</b></div><i class="ovbar"><i style="width:${x.v/tt*100}%;background:${x.main.color||'#94a3b8'}"></i></i>`).join('')||'<small>No spending this month</small>'}</div>`};
+return`<div class="ovw"><div class="ovtop"><div><div class="ovsw" data-i="${i0}" onscroll="ovSw(this)">${L.map(a=>`<div class="ovsl">${wallet([a],'ov1')}</div>`).join('')}</div>
+<div class="ovdt"><a class="ovar" onclick="ovGo(-1)">‹</a>${L.map((a,i)=>`<i class="${i==i0?'on':''}"></i>`).join('')}<a class="ovar" onclick="ovGo(1)">›</a></div>${L.map((a,i)=>X(i,`<small class="ovlb">${esc(a.name)} · ${i+1} of ${n}</small>`)).join('')}</div>
+<div class="ovd">${L.map((a,i)=>X(i,pan(a))).join('')}</div></div>
+<div class="ovbot"><div class="ovd">${L.map((a,i)=>X(i,cats(a))).join('')}</div><div>${L.map((a,i)=>X(i,`<div class="dh"><b>Recent · ${esc(a.name)}</b><a onclick="fa='${a.id}';rv='r';go('tx')">See all ›</a></div>${rec(a)}`)).join('')}</div></div></div>`}
+const ovGo=d=>{const o=document.querySelector('.ovsw');if(o)o.scrollBy({left:d*o.clientWidth,behavior:'smooth'})};
+// swipe: show the dot and the panels of the card in view, remember it for the next render
+function ovSw(el){const i=Math.round(el.scrollLeft/el.clientWidth);if(el.dataset.i==i)return;el.dataset.i=i;const w=el.closest('.ovw'),L=S.accs.filter(a=>grp(a)=='debit'||grp(a)=='credit');WSEL.ov=(L[i]||{}).id;
+w.querySelectorAll('.ovdt i').forEach((d,k)=>d.className=k==i?'on':'');w.querySelectorAll('.ovx').forEach(d=>d.hidden=d.dataset.i!=i)}
 /* investments as one clean list with a total */
 function invList(L){if(!L.length)return'<small>No accounts here yet</small>';const R=L.map(a=>{const mv=mval(a),b=bal(a);return{a,b,mv,v:mv!=null?mv:b}}),tot=R.reduce((s,x)=>s+x.v,0);
 return`<div class="card ivh"><h2>${money(tot)}</h2><small style="opacity:.75">${L.length} holding${L.length>1?'s':''}</small></div><div class="card rl">${R.map(({a,b,mv,v})=>`<div class="rr" onclick="acSheet('${a.id}')"><span class="wlg">${lg(a)}</span><div class="rrm"><b>${esc(a.name)}</b><small>${a.u?'Updated '+fmtD(new Date(a.u).toISOString().slice(0,10)):esc(atN(a))}</small></div><span style="text-align:right"><b>${money(v)}</b>${mv!=null&&Math.abs(mv-b)>0.005?'<br>'+glTag(mv,b):''}</span><span class="chev">›</span></div>`).join('')}</div>`}
