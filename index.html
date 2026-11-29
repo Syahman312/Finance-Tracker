@@ -240,7 +240,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-11-29.1',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-11-29.2',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -276,7 +276,7 @@ const realAcc=id=>isG(id)?id.slice(2):id,onA=(t,id)=>{const g=gMem(id);return g?
 const recList=()=>{const o=[],seen=new Set();S.accs.filter(a=>canRec(a)).forEach(a=>{const g=gOne(a);if(g){if(!seen.has(g)){seen.add(g);o.push(acc(g))}}else o.push(a)});return o};
 const isMain=c=>!c.p||!S.cats.some(x=>x.id==c.p);
 const mainOf=id=>{const c=S.cats.find(x=>x.id==id);return c&&!isMain(c)?c.p:id};
-const cat=id=>{if(id=='_dep')return{name:'Depreciation',i:'📉',color:'#94a3b8'};const c=S.cats.find(x=>x.id==id);if(!c)return{name:'Uncategorised',i:'❓',color:'#888'};const m=!isMain(c)&&S.cats.find(x=>x.id==c.p);return m?{...c,name:m.name+' › '+c.name}:c};
+const cat=id=>{if(id=='_dep')return{name:'Depreciation',i:'📉',color:'#94a3b8'};if(id=='_dg')return{name:'Gain on asset disposal',i:'🏷️',color:'#22c55e'};if(id=='_dl')return{name:'Loss on asset disposal',i:'🏷️',color:'#94a3b8'};const c=S.cats.find(x=>x.id==id);if(!c)return{name:'Uncategorised',i:'❓',color:'#888'};const m=!isMain(c)&&S.cats.find(x=>x.id==c.p);return m?{...c,name:m.name+' › '+c.name}:c};
 const catsOf=ty=>{const o=[];S.cats.filter(c=>isMain(c)&&(c.ty||'e')==ty).forEach(m=>{o.push(m);S.cats.filter(c=>c.p==m.id).forEach(c=>o.push(c))});return o};
 function famRows(m){const f={};Object.entries(m).forEach(([id,v])=>{const k=mainOf(id);(f[k]=f[k]||{id:k,v:0,subs:{}}).v+=v;if(k!=id)f[k].subs[id]=(f[k].subs[id]||0)+v});
 return Object.values(f).sort((a,b)=>b.v-a.v).map(x=>({...x,main:S.cats.find(c=>c.id==x.id)||cat(x.id),subs:Object.entries(x.subs).sort((a,b)=>b[1]-a[1]).map(([id,v])=>({id,v,c:S.cats.find(c=>c.id==id)||{name:'?',i:'❓'}}))}))}
@@ -392,7 +392,7 @@ return G.filter(i=>i.date&&+i.cost>0&&i.kind!='car'&&(md!='from'||String(i.date)
 return o?(o.h?null:{...b,...o.f,ov:1}):b}).filter(Boolean)};
 function gBase(i,car){const f=/fuel|petrol|refuel/i.test(i.kind),what=f?[i.brand,i.place].filter(Boolean).join(' '):[].concat(i.item||i.name||'').map(x=>typeof x=='object'?(x.name||x.item||''):x).filter(Boolean).join(', ');
 const gs=String(i.shop||i.brand||'').trim(),b={id:'g:'+i.id,g:1,u:0,gs,date:String(i.date).slice(0,10),desc:(f?'Fuel':'Service')+(car[i.car]?' · '+car[i.car]:'')+(what?' · '+what:'')+(i.shop&&!f?' · '+i.shop:''),amt:-Math.abs(+i.cost),cat:f?(S.cfg.gFuel||'c8'):(S.cfg.gSvc||'c9'),acc:gAccFor(f,[i.shop,i.brand,i.place,what].filter(Boolean).join(' ')),shop:'',note:i.notes||'',att:gfiles(i)};return b}
-const FT=()=>S.fixed.filter(a=>a.acc).map(a=>({id:'f:'+a.id,f:1,set:'asset',u:0,date:a.date,desc:'Purchase: '+a.name,amt:-a.cost,cat:'',acc:a.acc,shop:'',note:'',att:[]}));
+const FT=()=>S.fixed.filter(a=>a.acc).map(a=>({id:'f:'+a.id,f:1,set:'asset',u:0,date:a.date,desc:'Purchase: '+a.name,amt:-a.cost,cat:'',acc:a.acc,shop:'',note:'',att:[]})).concat(S.fixed.filter(a=>a.disp&&a.dispAcc&&+a.dispAmt).map(a=>({id:'fd:'+a.id,f:1,set:'asset',u:0,date:a.disp,desc:'Sale: '+a.name,amt:+a.dispAmt,cat:'',acc:a.dispAcc,shop:'',note:'',att:[]})));
 let TXC=null,BALC={},RMC=null,BIX=null,MIX=null,TXAC=null,TXDC=null;const TX=()=>TXC||(TXC=S.tx.concat(GT,FT()));function txDirty(){RCS={};TXC=null;BALC={};RMC=null;BIX=null;MIX=null;TXAC=null;TXDC=null}
 const TXA=()=>TXAC||(TXAC=TX().slice().sort((a,b)=>a.date.localeCompare(b.date)||(a.u||0)-(b.u||0))),TXD=()=>TXDC||(TXDC=TXA().slice().reverse());
 const TXM=m=>{if(!MIX){MIX={};TX().forEach(t=>{const k=t.date.slice(0,7);(MIX[k]=MIX[k]||[]).push(t)})}return MIX[m]||[]};
@@ -406,8 +406,9 @@ function evalF(e,v){try{if(!/^[\w\s+\-*/().,%^]*$/.test(e))return 0;const ok=['c
 const r=Function('cost','res','life','rate','n','nbv','min','max','round','abs','"use strict";return ('+e.replace(/\^/g,'**')+')')(v.cost,v.res,v.life,v.rate,v.n,v.nbv,Math.min,Math.max,Math.round,Math.abs);return isFinite(r)?r:0}catch(x){return 0}}
 function annual(a,n,nbv){if(a.m=='rb')return nbv*(a.rate||0)/100;if(a.m=='cu')return evalF(a.expr||'0',{cost:a.cost,res:a.res||0,life:a.life||1,rate:a.rate||0,n,nbv});return(a.cost-(a.res||0))/(a.life||1)}
 function dsched(a,months){const o=[];let ac=0,ya=0;for(let m=0;m<months;m++){if(m%12==0)ya=Math.max(0,annual(a,m/12+1,a.cost-ac));const c=Math.min(ya/12,Math.max(0,a.cost-(a.res||0)-ac));ac+=c;o.push(ac)}return o}
-function accDep(a,d){if(!a.cost||!a.date)return 0;let m=600;if(d){if(d<a.date)return 0;m=(+d.slice(0,4)-+a.date.slice(0,4))*12+(+d.slice(5,7)-+a.date.slice(5,7))+1}m=Math.min(m,600);return m>0?dsched(a,m)[m-1]:0}
+function accDep(a,d){if(!a.cost||!a.date)return 0;if(a.disp&&(!d||d>a.disp))d=a.disp;let m=600;if(d){if(d<a.date)return 0;m=(+d.slice(0,4)-+a.date.slice(0,4))*12+(+d.slice(5,7)-+a.date.slice(5,7))+1}m=Math.min(m,600);return m>0?dsched(a,m)[m-1]:0}
 const dayB=f=>{const d=new Date(f+'T00:00:00');d.setDate(d.getDate()-1);return d.ymd()};
+const dGain=a=>(a.dispAcc?+a.dispAmt||0:0)-a.cost+accDep(a,a.disp),live=(x,d)=>!(x.disp&&x.disp<=d);/* proceeds − NBV at disposal */
 const depIn=(f,t)=>S.fixed.reduce((s,a)=>s+accDep(a,t)-(f?accDep(a,dayB(f)):0),0);
 const AT={cash:'Cash',bank:'Bank',ewallet:'E-wallet',card:'Credit card',loan:'Loan',borrow:'Borrowed from someone (I owe)',lend:'Lent to someone (owed to me)',invest:'Other investment',shares:'Shares / stocks',crypto:'Crypto',asnb:'ASNB (ASB, ASM…)',kwsp:'KWSP (EPF)',gold:'Gold (grams)',member:'Member account',bnpl:'BNPL (buy now, pay later)'},isL=a=>['card','loan','borrow','bnpl'].includes(a.t);
 const GRP={debit:['cash','bank','ewallet'],credit:['card','bnpl','loan','borrow','lend'],inv:['shares','crypto','asnb','kwsp','gold','invest'],mem:['member']},GN={debit:'Debit',credit:'Credit',inv:'Invest',mem:'Member'};
@@ -628,7 +629,7 @@ const det=(k,t,b)=>`<details ${op[k]?'open':''} ontoggle="op['${k}']=this.open">
 const isUnk=x=>{const c=x.cat&&S.cats.find(y=>y.id==x.cat);return!c||/unidentif|unknown|uncategor|suspense|tak pasti/i.test(c.name)};
 function PL(f,t,sp){const inc={},exp={};let txp=0,adj=0,unk=0;
 TX().forEach(x=>{if(x.tr||x.set||!inR(x.date,f,t))return;if(isTax(x)){txp-=x.amt;return}if(sp&&(x.adj||x.cat=='cadj')){adj+=x.amt;return}if(sp&&isUnk(x)){unk+=x.amt;return}const m=x.amt>0?inc:exp;m[x.cat]=(m[x.cat]||0)+Math.abs(x.amt)});
-S.bills.forEach(b=>{if(!inR(b.date,f,t))return;const m=b.k=='ar'?inc:exp;m[b.cat]=(m[b.cat]||0)+b.amt});const dd=depIn(f,t||today());if(dd>0.005)exp._dep=dd;return{inc,exp,tax:txp,adj,unk}}
+S.bills.forEach(b=>{if(!inR(b.date,f,t))return;const m=b.k=='ar'?inc:exp;m[b.cat]=(m[b.cat]||0)+b.amt});const dd=depIn(f,t||today());if(dd>0.005)exp._dep=dd;S.fixed.forEach(a=>{if(!a.disp||!inR(a.disp,f,t))return;const g=dGain(a);if(g>0.005)inc._dg=(inc._dg||0)+g;else if(g<-0.005)exp._dl=(exp._dl||0)-g});return{inc,exp,tax:txp,adj,unk}}
 
 /* ---------- storage & merge ---------- */
 /* the ledger is saved in the browser's database (plenty of room); the small storage keeps a quick copy while it fits */
@@ -1617,14 +1618,14 @@ function rlAdd(k,ty){const id='l'+uid().slice(0,6);RLD.lines.push(k=='s'?{id,k,t
 function rlSave(){if(!RLD.lines.some(l=>l.k=='s'))return setStatus('Keep at least one section');RLD.lines.forEach(l=>{l.n=String(l.n||'').trim()||'Untitled'});cfg('rl',RLD);closeM();setStatus('Report layout saved')}
 function bsv(){const d=rto,dd=d||today(),ac=S.accs.map(a=>({a,v:bal(a,d)})),A=ac.filter(x=>!isL(x.a)),L=ac.filter(x=>isL(x.a)),
 ar=S.bills.filter(b=>b.k=='ar'&&inR(b.date,'',d)).reduce((s,b)=>s+out(b,d),0),ap=S.bills.filter(b=>b.k=='ap'&&inR(b.date,'',d)).reduce((s,b)=>s+out(b,d),0),
-fx=S.fixed.filter(x=>x.date<=dd).map(x=>({x,v:x.cost-accDep(x,dd)})),tf=fx.reduce((s,y)=>s+y.v,0),
+fx=S.fixed.filter(x=>x.date<=dd&&live(x,dd)).map(x=>({x,v:x.cost-accDep(x,dd)})),tf=fx.reduce((s,y)=>s+y.v,0),
 ta=A.reduce((s,x)=>s+x.v,0)+ar+tf,tl=-L.reduce((s,x)=>s+x.v,0)+ap,open=S.accs.reduce((s,a)=>s+(isL(a)?-(a.open||0):(a.open||0)),0)+S.fixed.filter(x=>!x.acc&&x.date<=dd).reduce((s,x)=>s+x.cost,0),P=PL('',d),pf=sum2(P.inc)-sum2(P.exp)-P.tax,diff=ta-tl-open-pf,
 r=(n,v)=>`<tr><td>${n}<td class="n">${money(v)}`;
 return`<div class="tw"><table><tr><th colspan="2">Statement of Financial Position</th></tr><tr><th colspan="2">Assets</th></tr>${fx.map(y=>r('🏗️ '+esc(y.x.name)+' (net book value)',y.v)).join('')}${A.map(x=>r(lg(x.a)+' '+esc(x.a.name),x.v)).join('')}${r('Trade receivables',ar)}<tr><td><b>Total assets</b><td class="n"><b>${money(ta)}</b>
 <tr><th colspan="2">Liabilities</th></tr>${L.map(x=>r(lg(x.a)+' '+esc(x.a.name),-x.v)).join('')}${r('Trade payables',ap)}<tr><td><b>Total liabilities</b><td class="n"><b>${money(tl)}</b>
 <tr><td><b>Net assets</b><td class="n"><b>${money(ta-tl)}</b><tr><th colspan="2">Equity</th></tr>${r('Opening capital',open)}${r('Retained profit / (loss)',pf)}<tr><td><b>Total equity</b><td class="n"><b>${money(open+pf)}</b></table></div>
 ${Math.abs(diff)>0.005?`<small class="r">⚠ Does not balance by ${money(diff)} — check for deleted accounts.</small>`:'<small>Balanced ✔ Assets − liabilities = equity.</small>'}`}
-function fav(){const t=today(),r=S.fixed.map(x=>({x,ad:accDep(x,t)})),c=r.reduce((s,y)=>s+y.x.cost,0),d=r.reduce((s,y)=>s+y.ad,0);
+function fav(){const t=today(),r=S.fixed.filter(x=>live(x,t)).map(x=>({x,ad:accDep(x,t)})),c=r.reduce((s,y)=>s+y.x.cost,0),d=r.reduce((s,y)=>s+y.ad,0);
 return`<div class="row3"><div class="card">Cost<h3>${money(c)}</h3></div><div class="card">Acc. depreciation<h3>${money(d)}</h3></div><div class="card">Net book value<h3>${money(c-d)}</h3></div></div>
 <button onclick="faEd('')">+ Add fixed asset</button><div class="tw"><table><tr><th>Asset<th>Bought<th>Method<th class="n">Cost<th class="n">Acc. dep.<th class="n">NBV</tr>${r.map(y=>`<tr onclick="faEd('${y.x.id}')"><td>🏗️ ${esc(y.x.name)}<td>${y.x.date}<td>${({sl:'Straight-line',rb:'Reducing '+y.x.rate+'%',cu:'Custom'})[y.x.m]||''}<td class="n">${money(y.x.cost)}<td class="n">${money(y.ad)}<td class="n">${money(y.x.cost-y.ad)}`).join('')||'<tr><td colspan="6"><small>No fixed assets yet</small>'}</table></div>
 <small>Depreciation is charged monthly from the purchase month and shows in the Profit &amp; Loss. Tap an asset to change its method or formula any time.</small>`}
@@ -1635,9 +1636,9 @@ FXS={dn:['Newest bought',(a,b)=>b.x.date.localeCompare(a.x.date)],do:['Oldest bo
 fxPref=(k,d)=>{try{return LS.getItem('ledger.fx'+k)||d}catch(e){return d}},fxSet=(k,v)=>{try{LS.setItem('ledger.fx'+k,v)}catch(e){}render()};
 let FXO={};
 function fxList(){const t=today(),srt=fxPref('s','dn'),gb=fxPref('g','set'),fc=fxPref('f',''),
-all=S.fixed.map(x=>{const d=accDep(x,t);return{x,d,v:x.cost-d}}),cats=[...new Set(all.map(r=>fxCat(r.x)))].sort(),
+all=S.fixed.map(x=>{const d=accDep(x,t);return{x,d,v:live(x,t)?x.cost-d:0}}),cats=[...new Set(all.map(r=>fxCat(r.x)))].sort(),
 r=all.filter(y=>!fc||fxCat(y.x)==fc).sort((FXS[srt]||FXS.dn)[1]),tv=r.reduce((a,y)=>a+y.v,0),tc=r.reduce((a,y)=>a+y.x.cost,0);
-const card=y=>`<div class="card" onclick="faEd('${y.x.id}')" style="cursor:pointer"><div class="fl"><span style="font-size:24px">${fxIco(y.x)}</span><div style="flex:1;min-width:0"><b>${esc(y.x.name)}</b> <small class="ptg">${y.x.cond=='used'?'Used':'New'}</small><br><small>${esc(fxCatN(fxCat(y.x)))} · bought ${y.x.date} · ${({sl:'Straight-line',rb:'Reducing '+y.x.rate+'%',cu:'Custom formula'})[y.x.m]||''}</small></div><b>${money(y.v)}</b></div><div class="fl"><small>Cost ${money(y.x.cost)}</small><small>Depreciation so far ${money(y.d)}</small></div></div>`;
+const card=y=>`<div class="card" onclick="faEd('${y.x.id}')" style="cursor:pointer"><div class="fl"><span style="font-size:24px">${fxIco(y.x)}</span><div style="flex:1;min-width:0"><b>${esc(y.x.name)}</b> <small class="ptg">${y.x.cond=='used'?'Used':'New'}</small>${y.x.disp?` <small class="ptg">${+y.x.dispAmt?'Sold':'Written off'}</small>`:''}<br><small>${esc(fxCatN(fxCat(y.x)))} · bought ${y.x.date} · ${({sl:'Straight-line',rb:'Reducing '+y.x.rate+'%',cu:'Custom formula'})[y.x.m]||''}</small></div><b>${money(y.v)}</b></div><div class="fl"><small>Cost ${money(y.x.cost)}</small><small>Depreciation so far ${money(y.d)}</small></div>${y.x.disp?`<div class="fl"><small>Disposed ${y.x.disp}${+y.x.dispAmt?' for '+money(+y.x.dispAmt):''}</small><small>${dGain(y.x)>=0?'Gain':'Loss'} ${money(Math.abs(dGain(y.x)))}</small></div>`:''}</div>`;
 let list;if(gb=='none')list=r.map(card).join('');
 else{const key=y=>gb=='cat'?fxCat(y.x):(y.x.set||''),G={};r.forEach(y=>(G[key(y)]=G[key(y)]||[]).push(y));
  list=Object.keys(G).sort((a,b)=>(a?0:1)-(b?0:1)||a.localeCompare(b)).map(k=>{const L=G[k];if(gb=='set'&&!k)return L.map(card).join('');const v=L.reduce((a,y)=>a+y.v,0),c=L.reduce((a,y)=>a+y.x.cost,0),op=FXO[gb+k],id=esc(JSON.stringify(gb+k));
@@ -1653,13 +1654,14 @@ $('#m').innerHTML=`<div><h3>${a.id?'Edit':'New'} fixed asset</h3><input id="fa_n
 <div class="two"><div><small>Category</small><select id="fa_k">${[...new Set([...FXC,...S.fixed.map(x=>x.cat).filter(Boolean)])].map(c=>`<option ${fxCat(a)==c?'selected':''}>${esc(c)}</option>`).join('')}</select></div><div><small>Condition</small><div class="seg" id="fa_o" data-v="${a.cond=='used'?'used':'new'}" style="margin:0">${[['new','✨ New'],['used','♻️ Used']].map(([k,n])=>`<a class="${(a.cond=='used'?'used':'new')==k?'on':''}" onclick="this.parentNode.dataset.v='${k}';[...this.parentNode.children].forEach(x=>x.classList.toggle('on',x==this))">${n}</a>`).join('')}</div></div></div>
 <small>Set — combine with other assets (optional)</small><input id="fa_s" list="fa_sl" placeholder="e.g. Home office, Kitchen, Car + accessories" value="${esc(a.set||'')}"><datalist id="fa_sl">${[...new Set(S.fixed.map(x=>x.set).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
 <small>Paid from</small><select id="fa_a"><option value="">Already owned (opening)</option>${opts(S.accs,a.acc,x=>esc(x.name))}</select>
+<details ${a.disp?'open':''}><summary>🏷️ Disposal (sold / written off)</summary><div class="two"><div><small>Date disposed</small><input id="fa_xd" type="date" value="${a.disp||''}"></div><div><small>Sold for (0 = write-off)</small><input id="fa_xa" type="number" step="0.01" inputmode="decimal" value="${a.dispAmt||''}"></div></div><small>Money received into</small><select id="fa_xc"><option value="">— none —</option>${opts(S.accs,a.dispAcc,x=>esc(x.name))}</select><small>Gain or loss (price − net book value) shows in the Profit &amp; Loss. Clear the date to undo.</small></details>
 <small>Depreciation method</small><select id="fa_m" onchange="tgf()"><option value="sl" ${a.m=='sl'?'selected':''}>Straight-line</option><option value="rb" ${a.m=='rb'?'selected':''}>Reducing balance</option><option value="cu" ${a.m=='cu'?'selected':''}>Custom formula</option></select>
 <div id="fa_rb"><small>Rate % per year (reducing balance)</small><input id="fa_p" type="number" step="0.1" value="${a.rate||0}"></div>
 <div id="fa_cu"><small>Yearly depreciation formula</small><input id="fa_e" value="${esc(a.expr||'')}"><small>Variables: cost, res, life, rate, n (year number), nbv (opening net book value). Functions: min, max, round, abs. Examples: (cost-res)/life · nbv*rate/100 · max(nbv*0.4,(cost-res)/life)</small></div>
 <button onclick="saveFa('${a.id}')">Save</button>${a.id?vaultBtn('f',a.id,a.name+' (receipt / warranty)',a.date):''}${a.id?`<button class="d" onclick="delFa('${a.id}')">Delete</button>`:''}<button class="s" onclick="closeM()">Cancel</button>${sc}</div>`;$('#m').className='modal show';tgf()}
 function tgf(){const m=$('#fa_m').value;$('#fa_rb').style.display=m=='rb'?'':'none';$('#fa_cu').style.display=m=='cu'?'':'none'}
-function saveFa(id){const g=x=>$('#fa_'+x).value,c=parseFloat(g('c'))||0,l=parseFloat(g('l'))||0;if(!g('n')||!c||!l)return setStatus('Enter name, cost and life');
-put('fixed',{...(S.fixed.find(x=>x.id==id)||{}),cat:g('k'),cond:$('#fa_o').dataset.v,set:g('s').trim(),id:id||uid(),name:g('n'),date:g('d'),cost:c,res:parseFloat(g('r'))||0,life:l,m:g('m'),rate:parseFloat(g('p'))||0,expr:g('e'),acc:g('a')});closeM()}
+function saveFa(id){const g=x=>$('#fa_'+x).value,c=parseFloat(g('c'))||0,l=parseFloat(g('l'))||0;if(!g('n')||!c||!l)return setStatus('Enter name, cost and life');const xd=g('xd'),xa=parseFloat(g('xa'))||0;if(xd&&xd<g('d'))return setStatus('Disposal date is before purchase');if(xd&&xa&&!g('xc'))return setStatus('Pick the account the sale money went into');
+put('fixed',{...(S.fixed.find(x=>x.id==id)||{}),cat:g('k'),cond:$('#fa_o').dataset.v,set:g('s').trim(),id:id||uid(),name:g('n'),date:g('d'),cost:c,res:parseFloat(g('r'))||0,life:l,m:g('m'),rate:parseFloat(g('p'))||0,expr:g('e'),acc:g('a'),disp:xd,dispAmt:xd?xa:0,dispAcc:xd?g('xc'):''});closeM()}
 function delFa(id){if(confirm('Delete this fixed asset?')){rm('fixed',id);closeM()}}
 function bills(k){const t=today(),o=S.bills.filter(b=>b.k==k).sort((a,b)=>(a.due||'9').localeCompare(b.due||'9')).map(b=>({b,o:out(b)})),tot=o.reduce((s,x)=>s+x.o,0),od=o.filter(x=>x.o>0.005&&x.b.due&&x.b.due<t).reduce((s,x)=>s+x.o,0);
 return`<div class="row3"><div class="card">Outstanding<h3>${money(tot)}</h3></div><div class="card">Overdue<h3 class="${od?'r':''}">${money(od)}</h3></div><div class="card">${k=='ar'?'Customers':'Suppliers'}<h3>${new Set(o.filter(x=>x.o>0.005).map(x=>x.b.party)).size}</h3></div></div>
@@ -1751,7 +1753,7 @@ const owed=mem.reduce((s,x)=>s+Math.max(0,-bal(x)),0),lim=lead.lim||0;return{lea
 function limTxt(a,b){const g=limGrp(a);if(g&&g.shared){if(!g.lim)return' · shares a limit (set it on '+esc(g.lead.name)+')';return' · shared limit '+money(g.lim)+' with '+g.mem.filter(x=>x.id!=a.id).map(x=>esc(x.name)).join(', ')+' · available '+money(g.avail)}
 return a.lim?' · limit '+money(a.lim)+' · available '+money(a.lim+b):''}
 /* ===== ACCOUNTS ===== */
-const fxNBV=d=>{const dd=d||today();return S.fixed.filter(x=>x.date<=dd).reduce((a,x)=>a+x.cost-accDep(x,dd),0)};
+const fxNBV=d=>{const dd=d||today();return S.fixed.filter(x=>x.date<=dd&&live(x,dd)).reduce((a,x)=>a+x.cost-accDep(x,dd),0)};
 function acm(){if(cvOn())return cplView();const as=S.accs,gp=S.cfg.gp||0,nbv=fxNBV(),ta=as.filter(a=>!isL(a)).reduce((x,a)=>x+bal(a),0)+nbv,tl=-as.filter(isL).reduce((x,a)=>x+bal(a),0),iv=as.filter(a=>grp(a)=='inv'&&mval(a)!=null),vv=iv.reduce((x,a)=>x+mval(a),0),vc=iv.reduce((x,a)=>x+bal(a),0);
 const seg=`<div class="seg">${Object.keys(GN).map(g=>`<a class="${ag==g?'on':''}" onclick="ag='${g}';render()">${GN[g]} (${as.filter(a=>grp(a)==g).length})</a>`).join('')}<a class="${ag=='fx'?'on':''}" onclick="ag='fx';render()">Fixed assets (${S.fixed.length})</a></div>`;let body;
 if(ag=='fx')body=fxList()
@@ -2138,7 +2140,7 @@ $('#m').innerHTML=`<div><h3>⚖️ Adjust balance — ${esc(a.name)}</h3><small>
 function saveAdj(id){const a=acc(id),v=parseFloat($('#j_v').value);if(isNaN(v))return setStatus('Enter the real balance');const df=(isL(a)?-v:v)-bal(a);
 if(Math.abs(df)<0.005){closeM();return setStatus('Already matches')}
 put('tx',{id:uid(),date:today(),desc:'Balance adjustment',amt:df,cat:'cadj',acc:id,shop:'',note:$('#j_n').value,att:[],adj:1,tr:0,to:''});closeM()}
-function cmv(){const{inc,exp}=PL(ym+'-01',ym+'-31'),m=cg=='e'?exp:inc,mm=Object.fromEntries(Object.entries(m).filter(([k])=>k!='_dep')),fam=famRows(mm),top=fam[0]?fam[0].main:null,
+function cmv(){const{inc,exp}=PL(ym+'-01',ym+'-31'),m=cg=='e'?exp:inc,mm=Object.fromEntries(Object.entries(m).filter(([k])=>k[0]!='_')),fam=famRows(mm),top=fam[0]?fam[0].main:null,
 mains=catsOf(cg).filter(isMain),own=id=>m[id]||0,tot=id=>own(id)+S.cats.filter(c=>c.p==id).reduce((a,c)=>a+own(c.id),0),nSub=catsOf(cg).length-mains.length,
 row=k=>`<div class="three" style="grid-template-columns:48px 1fr 40px;align-items:center"><span class="ibt" style="text-align:center" title="Change icon and colour" onclick="catIco('${k.id}')">${cbadge(k,38)}</span><input value="${esc(k.name)}" onchange="upd('cats','${k.id}','name',this.value)"><button class="d" onclick="delCat('${k.id}')">×</button></div>`;
 return`<div class="mn"><a onclick="mo(-1)">‹</a><b>${ym}</b><a onclick="mo(1)">›</a></div>
