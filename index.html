@@ -88,7 +88,7 @@ main.swl{animation:swl .3s cubic-bezier(.2,.8,.2,1) both}main.swr{animation:swr 
 .gdn{font-size:12px;font-weight:600;padding:2px 8px;border-radius:9px;background:rgba(34,197,94,.15);color:#22c55e;margin-left:6px;white-space:nowrap;cursor:pointer}
 .wst{display:flex;flex-direction:column;margin:10px 0}
 .wc{border-radius:18px;padding:14px 16px 28px;margin-top:-16px;background:var(--wc);background:linear-gradient(135deg,color-mix(in srgb,var(--wc),#fff 18%),var(--wc) 45%,color-mix(in srgb,var(--wc),#000 28%));box-shadow:0 -3px 14px rgba(0,0,0,.35);cursor:pointer}
-.wc:first-child{margin-top:0}.wc.wbig{padding-bottom:16px}.wc .fl{align-items:center}
+.wc:first-child{margin-top:0}.wc.wbig{padding-bottom:16px}.wc.wbig:not(:last-child){padding-bottom:30px}.wc .fl{align-items:center}
 .wlg{width:38px;height:38px;flex:0 0 38px;border-radius:11px;background:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:21px;overflow:hidden;margin-right:12px;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 .wam{font-weight:700;white-space:nowrap;font-size:17px}.wam small{font-size:12px;font-weight:600;opacity:.85}
 .wbal{font-size:34px;font-weight:800;margin:16px 0 4px;letter-spacing:-.5px}.wbal .wam{font-size:inherit;font-weight:800}.wbal small{font-size:18px}
@@ -252,7 +252,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-11-29.17',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-11-29.18',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -1777,15 +1777,15 @@ wCol=(a,f)=>(/^#[0-9a-f]{6}$/i.test(a.color||'')?a.color:0)||(BCOL.find(([r])=>r
 hCol=t=>['#4f46e5','#0f766e','#b45309','#be185d','#1d4ed8','#7c3aed','#15803d','#9f1239','#334155'][[...String(t)].reduce((h,c)=>h*31+c.charCodeAt(0)>>>0,7)%9],
 wLight=c=>{const n=parseInt(c.slice(1),16);return((n>>16)*299+((n>>8)&255)*587+(n&255)*114)/1000>165};
 let WSEL={},IVO=0;
-// generic card stack: I=[{id,lg,name,amt,col,body,tap}]; the last (or remembered) item sits in front, open
+// generic card stack: I=[{id,lg,name,amt,col,body,tap}]; order never changes, the chosen (else last) card opens in its place
 const wAmt=(v,neg)=>{const t=money(Math.abs(v)).replace(/^[^\d]*/,''),[w,c]=t.split('.');return`<span class="wam ${neg?'wneg':''}">${neg&&v<0?'−':''}<small>RM</small> ${w}${c?'<small>.'+c+'</small>':''}</span>`};
 function wStack(I,g){if(!I.length)return'<small>None yet</small>';const sel=I.find(x=>x.id==WSEL[g])||I[I.length-1];
-return`<div class="wst" data-g="${g}">${I.filter(x=>x!=sel).concat(sel).map(x=>{const big=x==sel,lt=wLight(x.col);return`<div class="wc ${big?'wbig':''}" data-id="${x.id}" ${lt?'data-l':''} style="--wc:${x.col};color:${lt?'#111':'#fff'};${x.dim?'opacity:.55':''}" onclick="${big?x.tap:`wPick('${g}','${x.id}',this)`}"><div class="fl"><span class="wlg">${x.lg}</span><b style="flex:1;min-width:0;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.name)}</b>${big?'':x.amt}</div>${big?x.body:''}</div>`}).join('')}</div>`}
-// bring a card to the front, sliding every card from where it was to its new place (FLIP)
-function wPick(g,id,el){const old={};el.parentNode.querySelectorAll('.wc').forEach(c=>old[c.dataset.id]=c.getBoundingClientRect().top);WSEL[g]=id;render();
+return`<div class="wst" data-g="${g}">${I.map(x=>{const big=x==sel,lt=wLight(x.col);return`<div class="wc ${big?'wbig':''}" data-id="${x.id}" ${lt?'data-l':''} style="--wc:${x.col};color:${lt?'#111':'#fff'};${x.dim?'opacity:.55':''}" onclick="${big?x.tap:`wPick('${g}','${x.id}',this)`}"><div class="fl"><span class="wlg">${x.lg}</span><b style="flex:1;min-width:0;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.name)}</b>${big?'':x.amt}</div>${big?x.body:''}</div>`}).join('')}</div>`}
+// open a card where it sits: the old open card folds and the new one unfolds (height animation, order unchanged)
+function wPick(g,id,el){const old={};el.parentNode.querySelectorAll('.wc').forEach(c=>old[c.dataset.id]=c.offsetHeight);WSEL[g]=id;render();
 if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const st=document.querySelector(`.wst[data-g="${g}"]`);if(!st)return;
-st.querySelectorAll('.wc').forEach(c=>{const o=old[c.dataset.id],d=o==null?0:o-c.getBoundingClientRect().top;if(Math.abs(d)<1)return;
-c.animate([{transform:`translateY(${d}px)`},{transform:'none'}],{duration:420,easing:'cubic-bezier(.2,.8,.2,1)'});if(c.dataset.id==id)c.animate([{boxShadow:'0 0 0 rgba(0,0,0,0)'},{boxShadow:'0 -3px 14px rgba(0,0,0,.35)'}],{duration:420})})}
+st.querySelectorAll('.wc').forEach(c=>{const o=old[c.dataset.id],h=c.offsetHeight;if(o==null||Math.abs(o-h)<1)return;c.style.overflow='hidden';
+c.animate([{height:o+'px'},{height:h+'px'}],{duration:380,easing:'cubic-bezier(.2,.8,.2,1)'}).onfinish=()=>c.style.overflow=''})}
 function wallet(L,g){if(!L.length)return'<small>No accounts here yet</small>';const ym=today().slice(0,7);
 return wStack(L.map(a=>{const b=bal(a),lb=isL(a),v=lb?-b:b,neg=lb?v>0.005:v<-0.005,T=TX().filter(t=>t.acc==a.id&&!t.tr&&!t.set&&t.date.slice(0,7)==ym),inc=T.filter(t=>t.amt>0).reduce((s,t)=>s+t.amt,0),out=-T.filter(t=>t.amt<0).reduce((s,t)=>s+t.amt,0),i=dueInfo(a);
 return{id:a.id,lg:lg(a),name:a.name,col:wCol(a),amt:wAmt(v,neg),tap:`acSheet('${a.id}')`,body:`<small style="opacity:.75">${acSub(a,b)}</small><div class="wbal">${wAmt(v,neg)}</div>${i?`<div>${dueTag(i)}</div>`:''}<div class="fl" style="margin-top:12px"><div><small style="opacity:.7">Income this month</small><br><b>${money(inc)}</b></div><div style="text-align:right"><small style="opacity:.7">Spent this month</small><br><b>${money(out)}</b></div></div><small style="opacity:.6;display:block;margin-top:10px">Tap for records, transfer, pay and more ›</small>`}}),g)}
