@@ -251,7 +251,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-11-29.10',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-11-29.11',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -1500,10 +1500,10 @@ return`<div class="ins">${out.slice(0,4).map(([i,x])=>`<div class="card"><span>$
 function recentHtml(){const td=today(),l=[];for(const t of TXD()){if(t.date<=td)l.push(t);if(l.length==6)break}if(!l.length)return`<div class="card empty"><span>👋</span><b>Welcome to ${esc(S.cfg.name)}</b><small>Tap + to record your first expense or income.</small></div>`;
 return`<div class="fl" style="margin:14px 4px 4px"><b>Recent records</b><a onclick="rv='r';rmode='a';fa='';fc='';q='';go('tx')">See all ›</a></div>${recordsHtml(l,'',l.length)}`}
 // overview sections you can hide (Customize overview)
-const OVS={rv:'📝 Month review',bp:'📈 Bill price alerts',ef:'🛟 Emergency fund',dsr:'📐 DSR check',ins:'💡 Insights',rec:'🧾 Recent records',bud:'🎯 Budget',goal:'💰 Savings goals',avl:'🧭 Available income',tr:'📈 Trends',inv:'📈 Investments',acc:'🏦 Accounts',ach:'🏆 Achievements'};
+const OVS={hs:'❤️ Health score',rv:'📝 Month review',bp:'📈 Bill price alerts',ef:'🛟 Emergency fund',dsr:'📐 DSR check',ins:'💡 Insights',rec:'🧾 Recent records',bud:'🎯 Budget',goal:'💰 Savings goals',avl:'🧭 Available income',tr:'📈 Trends',inv:'📈 Investments',acc:'🏦 Accounts',ach:'🏆 Achievements'};
 const ovOn=k=>!(S.cfg.ovh||[]).includes(k);
 // Overview sections in the owner's order (new sections join at their default place)
-const OVF={rv:()=>rvCard(),bp:()=>bpCard(),ef:()=>efCard(),dsr:()=>dsrCard(),ins:()=>insightsHtml(),rec:()=>recentHtml(),bud:()=>bovw(),goal:()=>gCard(),avl:()=>avlCard(),tr:()=>chv(),inv:()=>invCard(),
+const OVF={hs:()=>hsCard(),rv:()=>rvCard(),bp:()=>bpCard(),ef:()=>efCard(),dsr:()=>dsrCard(),ins:()=>insightsHtml(),rec:()=>recentHtml(),bud:()=>bovw(),goal:()=>gCard(),avl:()=>avlCard(),tr:()=>chv(),inv:()=>invCard(),
 acc:()=>`<h4>Accounts</h4><div class="scroll">${S.accs.map(a=>`<div class="card" style="border-left:4px solid ${a.color}" onclick="acSheet('${a.id}')"><small>${lg(a)} ${esc(a.name)}${isL(a)?' · owed':''}</small><h3 class="${isL(a)?'r':''}">${money(isL(a)?-bal(a):bal(a))}</h3></div>`).join('')}</div>`,ach:()=>achHtml()};
 function ovOrder(){const d=Object.keys(OVS),o=(S.cfg.ovo||[]).filter(k=>d.includes(k));d.forEach((k,i)=>{if(!o.includes(k)){const prev=d.slice(0,i).reverse().find(x=>o.includes(x));o.splice(prev?o.indexOf(prev)+1:0,0,k)}});return o}
 // drag a row by its ≡ handle to a new place; the order is saved when it is let go
@@ -1816,6 +1816,17 @@ if(I>0&&py&&(!py.value||py.dataset.auto==py.value)){py.value=I.toFixed(2);py.dat
 if(end&&le&&(!le.value||le.dataset.auto==le.value)){le.value=end;le.dataset.auto=end}
 const row=(k,x)=>`<div class="fl"><small>${k}</small><small><b>${x}</b></small></div>`;
 $('#a_lsum').innerHTML=I>0?row('Monthly instalment',money(I))+row('Total interest',money(I*mo-P))+(fee?row('One-off fee',money(fee)):'')+row('Total you pay',money(I*mo+fee))+(end?row('Last instalment',fmtD(end)):row('Last instalment','add the start date above')):'<small>Enter the amount, rate and tenure to work out the monthly instalment.</small>'}
+/* ===== HEALTH SCORE: savings rate (35) + DSR (35) + emergency fund (30); parts with no data are left out and the rest rescaled ===== */
+function hsCalc(){const m=today().slice(0,7),ms=[1,2,3].map(i=>new Date(+m.slice(0,4),+m.slice(5)-1-i,1).ymd().slice(0,7)).map(savRate),I=ms.reduce((a,x)=>a+x.i,0),
+sr=I>0?ms.reduce((a,x)=>a+x.s,0)/I*100:null,d=dsrCalc(),ds=d.inc>0?d.dsr:null,e=efCalc(),ef=e.need>0?e.mo:null,cl=v=>Math.max(0,Math.min(1,v)),
+P=[['Savings rate',sr,35,sr==null?0:cl(sr/20),sr==null?'':Math.round(sr)+'% of income kept (aim 20%+)','sv'],
+['DSR',ds,35,ds==null?0:cl((70-ds)/30),ds==null?'':Math.round(ds)+'% of income to debt (aim under 40%)','dsr'],
+['Emergency fund',ef,30,ef==null?0:cl(ef/(e.d.m||6)),ef==null?'':ef.toFixed(1)+' of '+e.d.m+' months covered','']].filter(x=>x[1]!=null),
+W=P.reduce((a,x)=>a+x[2],0);return{P,sc:W?Math.round(P.reduce((a,x)=>a+x[2]*x[3],0)/W*100):null}}
+function hsCard(){const h=hsCalc();if(h.sc==null)return'';const c=h.sc>=70?'var(--g)':h.sc>=40?'#f59e0b':'var(--r)';
+return`<div class="card"><div class="fl"><b>❤️ Health score</b><b style="font-size:26px;color:${c}">${h.sc}<small style="font-size:13px;opacity:.6"> / 100</small></b></div>
+${h.P.map(([n,,w,f,t,go])=>`<div class="fl" style="margin-top:8px;cursor:${go?'pointer':'default'}" ${go?`onclick="go('${go}')"`:'onclick="efEd()"'}><small>${n} · ${t}</small><small><b>${Math.round(w*f)}</b>/${w}</small></div><i style="display:block;height:5px;border-radius:3px;margin-top:3px;width:${f*100}%;background:${f>=.7?'var(--g)':f>=.4?'#f59e0b':'var(--r)'}"></i>`).join('')}
+<small style="display:block;margin-top:8px;opacity:.7">Last 3 months. Tap a line to open it.</small></div>`}
 /* ===== EMERGENCY FUND: months of spending your cash, bank and e-wallets would cover ===== */
 const efD=()=>({m:6,...(S.cfg.ef||{})});
 function efCalc(){const d=efD(),m=today().slice(0,7),ms=[1,2,3].map(i=>new Date(+m.slice(0,4),+m.slice(5)-1-i,1).ymd().slice(0,7)),auto=ms.reduce((a,x)=>a+savRate(x).e,0)/3,need=d.mo>0?+d.mo:auto,
