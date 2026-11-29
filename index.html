@@ -252,7 +252,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-11-29.21',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-11-29.22',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -941,9 +941,7 @@ todos=mine.filter(i=>i.kind=='todo'&&(i.date||i.odo)).map(i=>{const dd=i.date?da
 nx=todos[0],m=t.slice(0,7),fuel=mine.filter(i=>i.kind=='fuel'&&(i.date||'').startsWith(m)),ev=fuel.filter(i=>/ev|charg|elec/i.test(i.ftype||'')),
 svc=mine.filter(i=>i.kind!='fuel'&&i.kind!='todo'&&i.kind!='car'&&+i.cost>0&&(i.date||'').startsWith(t.slice(0,4))),
 ex=(d,n)=>{if(!d)return'';const k=daysB(t,d);return`<div class="fl wl-l"><span>${n}</span><b class="${k<0?'r':k<=30?'':'g'}">${fmtD(d)} · ${k<0?'expired '+(-k)+' days ago':k==0?'today':k+' days left'}</b></div>`},
-loans=mine.filter(i=>i.kind=='loan'),sf=gAll().filter(x=>x.g.kind=='sink'&&!x.g.done&&/car|insur|road|kereta|maint|service|tyre|tayar|cukai/i.test(x.g.name));
-const lnRow=L=>{const n=+L.n||0,inst=+L.inst||0,d0=L.date||t;let paid=0;if(d0<=t){paid=(+t.slice(0,4)-+d0.slice(0,4))*12+(+t.slice(5,7)-+d0.slice(5,7))+(+t.slice(8)>=+d0.slice(8)?1:0)}paid=Math.max(0,Math.min(n,paid));
- return`<div class="fl wl-l"><span>🏦 ${esc(L.name||'Car loan')}<br><small>${paid} of ${n} instalments paid · ends ${fmtD(new Date(+d0.slice(0,4),+d0.slice(5,7)-1+n-1,1).ymd().slice(0,7)+'-01').replace(/^1 /,'')}</small></span><b>${inst?money(inst)+'/mo':''}<br><small>about ${money(inst*(n-paid))} left</small></b></div>`};
+sf=gAll().filter(x=>x.g.kind=='sink'&&!x.g.done&&/car|insur|road|kereta|maint|service|tyre|tayar|cukai/i.test(x.g.name));
 return`${head}${cars.length>1?`<div class="seg">${cars.map(c=>`<a class="${c.id==car.id?'on':''}" onclick="CARSEL='${c.id}';render()">${esc(c.name||c.plate||'Car')}</a>`).join('')}</div>`:''}
 <div class="hero carh"><div class="fl" style="align-items:flex-start"><div><small>${esc(cx.model||car.name||'My car').toUpperCase()}${car.plate?' · '+esc(car.plate):''}</small><div class="big" style="font-size:24px;margin:2px 0 6px">${esc(cx.sub||car.engine||car.name||'My car')}</div></div>${nx&&nx.over?'<span class="chip" style="background:#ef4444">⚠ Overdue</span>':nx&&nx.soon?'<span class="chip">Due soon</span>':''}</div>
 ${RO()?'':`<input type="file" accept="image/*" id="carf" hidden onchange="carPhoto('${car.id}',this.files[0]);this.value=''">`}
@@ -1515,7 +1513,6 @@ const base=row.getBoundingClientRect().top-tr;tr=y-off-base;row.style.transform=
 const up=()=>{h.removeEventListener('pointermove',mv);h.removeEventListener('pointerup',up);h.removeEventListener('pointercancel',up);row.classList.remove('drg');row.style.transform='';
 const o=[...box.querySelectorAll('.ovr')].map(r=>r.dataset.k);if(o.join()!=ovOrder().join()){haptic(8);cfg('ovo',o)}};
 h.addEventListener('pointermove',mv);h.addEventListener('pointerup',up);h.addEventListener('pointercancel',up)}
-function ovMove(k,dir){const o=ovOrder(),i=o.indexOf(k),j=i+dir;if(j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];cfg('ovo',o);ovCustom()}
 function ovCustom(){if(RO())return;$('#m').innerHTML=`<div><h3>Customize overview</h3><small>Tick what shows on Overview, and drag ≡ to change the order. Alerts about payments and low balances always stay at the top.</small>${S.cfg.ovo?'<a onclick="cfg(\'ovo\',null);ovCustom()" style="display:block;margin:6px 0">↺ Back to the usual order</a>':''}
 ${ovOrder().map((k,i,L)=>[k,OVS[k],i,L.length]).map(([k,n,i,N])=>`<label class="fl wl-l ovr" data-k="${k}" style="cursor:pointer;gap:6px"><span class="ovh" aria-hidden="true" onpointerdown="ovDrag(event,this)">≡</span><span style="flex:1">${n}</span><input type="checkbox" style="width:auto;margin:0" ${ovOn(k)?'checked':''} onchange="const h=(S.cfg.ovh||[]).filter(x=>x!='${k}');if(!this.checked)h.push('${k}');cfg('ovh',h)"></label>`).join('')}
 <button class="s" style="margin-top:10px" onclick="closeM()">Done</button></div>`;$('#m').className='modal show'}
