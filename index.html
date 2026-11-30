@@ -256,7 +256,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-11-30.4',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-11-30.5',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -2027,10 +2027,10 @@ ${bpSection()}<h4>🔔 With reminders (${T.length})</h4><div class="card rl">${T
 ${(S.cfg.sbx||[]).length&&!ro?`<div class="ovc"><a onclick="cfg('sbx',[])">Show ${(S.cfg.sbx||[]).length} hidden</a></div>`:''}`}
 
 /* ===== SHARED LEDGERS: switch, add, leave; who spent what ===== */
-function swSel(){const L=links(),P=spaces();if(!L.length&&!P.length)return'';
-return`<select onchange="swGo(this.value)" aria-label="Switch ledger" style="width:auto;max-width:44vw;margin:0;padding:4px 8px"><option value="s:" ${!view&&!SPC?'selected':''}>👤 My ledger</option>${P.map(x=>`<option value="s:${esc(x.id)}" ${!view&&SPC==x.id?'selected':''}>👫 ${esc(x.name)}</option>`).join('')}${L.map(l=>`<option value="v:${l.id}" ${view==l.id?'selected':''}>👁 ${esc(l.name)}</option>`).join('')}</select>`}
-function swGo(v){const k=v.slice(0,1),id=v.slice(2);if(k=='v')return sw(id);if(id==SPC){if(view)sw('');return}if(ME){S=ME;ME=null;view=''}flush();localStorage.setItem('ledger.space',id);setStatus('Opening…');setTimeout(()=>location.reload(),60)}
-const SPQ=['🏠 Home','🚗 Garage','🛒 Groceries','✈️ Trip','👶 Kids'];
+function swSel(){const L=links(),P=spaces();if(RO()&&!L.length&&!P.length)return'';
+return`<select onchange="swGo(this.value)" aria-label="Switch ledger" style="width:auto;max-width:44vw;margin:0;padding:4px 8px"><option value="s:" ${!view&&!SPC?'selected':''}>👤 My ledger</option>${P.map(x=>`<option value="s:${esc(x.id)}" ${!view&&SPC==x.id?'selected':''}>👫 ${esc(x.name)}</option>`).join('')}${L.map(l=>`<option value="v:${l.id}" ${view==l.id?'selected':''}>👁 ${esc(l.name)}</option>`).join('')}<option value="n:">➕ Shared or business…</option></select>`}
+function swGo(v){const k=v.slice(0,1),id=v.slice(2);if(k=='n'){op.spl=1;return go('set')}if(k=='v')return sw(id);if(id==SPC){if(view)sw('');return}if(ME){S=ME;ME=null;view=''}flush();localStorage.setItem('ledger.space',id);setStatus('Opening…');setTimeout(()=>location.reload(),60)}
+const SPQ=['💼 Business','🏠 Home','🚗 Garage','🛒 Groceries','✈️ Trip','👶 Kids'];
 const b64e=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),
 b64d=v=>JSON.parse(decodeURIComponent(escape(atob(v.replace(/-/g,'+').replace(/_/g,'/')))));
 /* an invite is a link (…#join=…) or a LEDGER1: setup code; both carry the URL and key */
@@ -2061,7 +2061,7 @@ function spLeave(id){const x=spaces().find(y=>y.id==id);if(!x||!confirm('Remove 
 if(id==SPC){flush();spForget(id);location.replace(location.pathname);return}spForget(id);render()}
 function spRen(id,n){if(!n.trim())return;localStorage.setItem('ledger.spaces',JSON.stringify(spaces().map(x=>x.id==id?{...x,name:n.trim()}:x)));render()}
 function spSettings(){const P=spaces(),me=meName();
-return`<small>Keep your own ledger private, and add a <b>shared ledger</b> for money you both spend: house, groceries, bills, holidays. You both add and edit records in it, and each record shows who added it.</small>
+return`<small>Keep your own ledger private, and add a <b>shared ledger</b> for money you both spend: house, groceries, bills, holidays, or a <b>💼 Business</b> you run together. You both add and edit records in it, and each record shows who added it.</small>
 <small style="display:block;margin-top:8px">Your name on this phone</small><input value="${esc(me)}" placeholder="e.g. Aiman" onchange="localStorage.setItem('ledger.me',this.value.trim());render()">
 ${P.length?`<h4>Your shared ledgers</h4>${P.map(x=>`<div class="fl wl-l"><input value="${esc(x.name)}" onchange="spRen('${esc(x.id)}',this.value)" style="margin:0;flex:1"><span class="sfs" style="margin:0 0 0 8px">${SPC==x.id?'<small>Open now</small>':`<a onclick="swGo('s:${esc(x.id)}')">Open</a>`}<a onclick="spInvite('${esc(x.id)}')">📤 Invite</a><a onclick="spLeave('${esc(x.id)}')">✕</a></span></div>`).join('')}`:''}
 ${SPC?`<button onclick="spInvite('${esc(SPC)}')">📤 Invite partner (WhatsApp, Telegram…)</button><button class="s" onclick="swGo('s:')">👤 Back to my own ledger</button>`:''}
