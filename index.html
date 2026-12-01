@@ -256,7 +256,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-01.3',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-01.4',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -1349,7 +1349,7 @@ ${det('dsrtip','💡 How to fill this in',`<small>• Joint mortgage: tick "Join
 const SWT=['ov','dy','tx','ac','rc','rp','bd','sv','more'];let SWDIR=0;
 (()=>{let x0=0,y0=0,t0=0,mode=null,m=null;
 // swipes that start on something that already scrolls or drags sideways, or on a control, are left alone
-const skip=el=>{if(!el||!el.closest)return false;if(el.closest('.chw svg,.stk .sb,nav,.modal,[data-noswipe]'))return true;
+const skip=el=>{if(!el||!el.closest)return false;if(el.closest('.chw svg,.stk .sb,.ovsw,nav,.modal,[data-noswipe]'))return true;
  const f=el.closest('input,select,textarea');if(f&&(f===document.activeElement||f.type=='range'))return true;   // the field you are typing in
  for(let n=el;n&&n!==document.body;n=n.parentElement)if(n.scrollWidth>n.clientWidth+2&&/auto|scroll/.test(getComputedStyle(n).overflowX))return true;return false};
 const idx=()=>SWT.indexOf(SWT.includes(tab)?tab:'more');
