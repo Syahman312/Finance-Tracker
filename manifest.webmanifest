@@ -30,5 +30,18 @@
   "categories": [
     "finance",
     "productivity"
+  ],
+  "shortcuts": [
+    {
+      "name": "Add a spend",
+      "short_name": "Add",
+      "url": "./#add",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
   ]
 }
