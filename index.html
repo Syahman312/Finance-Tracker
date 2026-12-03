@@ -256,7 +256,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-02.1',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-03.1',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -2493,11 +2493,19 @@ ${subs.map(c=>`<div style="margin:10px 0 0 12px;border-left:2px solid #8886;padd
 <small>Tap an icon to change it and its colour. Use a main category (e.g. Car) with sub-categories (Fuel, Service, Parking). Reports and budgets roll sub-categories up into the main one.</small>`}
 function delCat(id){const k=S.cats.filter(c=>c.p==id);if(!confirm(k.length?`Delete this category? Its ${k.length} sub-categories become main categories.`:'Delete category?'))return;k.forEach(c=>put('cats',{...c,p:''}));rm('cats',id)}
 function moveCat(id){const c=S.cats.find(x=>x.id==id),t=(c.ty||'e')=='e'?'i':'e';put('cats',{...c,ty:t});S.cats.filter(x=>x.p==id).forEach(x=>put('cats',{...x,ty:t}))}
+function rcOv(act,mo_,mi,dn,left){const ex=act.filter(r=>r.ty!='i'),pd=r=>S.tx.filter(x=>x.rc==r.id).length,
+G=[['sub','📺','Subscriptions','#a855f7'],['ins','💳','Installments','#f59e0b'],['rep','🔁','Repeating','#3b82f6']].map(([k,i,n,c])=>{const l=ex.filter(r=>r.k==k);return{k,i,n,c,l,m:l.reduce((s,r)=>s+mq(r),0)}}),tot=G.reduce((s,g)=>s+g.m,0)||1,
+info=g=>{if(!g.l.length)return'None yet';if(g.k=='sub'){const b=[...g.l].sort((x,y)=>mq(y)-mq(x))[0];return money(g.m*12)+' a year · biggest '+esc(b.name)+' '+money(mq(b))}
+if(g.k=='ins'){const e=g.l.map(r=>{const n=Math.max(0,(r.n||0)-pd(r)),nx=nextOcc(r);return{r,n,d:n&&nx&&r.freq=='m'?addMD(nx,(n-1)*(r.ev||1)):''}}).filter(x=>x.n).sort((x,y)=>x.n-y.n)[0];return money(g.l.reduce((s,r)=>s+Math.max(0,(r.n||0)-pd(r))*r.amt,0))+' left'+(e?' · next to end: '+esc(e.r.name)+(e.d?', '+MN[+e.d.slice(5,7)-1]+' '+e.d.slice(0,4):'')+' ('+e.n+' left)':'')}
+const nx=g.l.map(r=>({r,d:nextOcc(r)})).sort((x,y)=>x.d.localeCompare(y.d))[0];return'Next: '+esc(nx.r.name)+' · '+fmtD(nx.d)};
+return`<div class="card"><div class="fl"><span><small>Monthly out</small><br><b class="r" style="font-size:20px">${money(mo_)}</b></span><span style="text-align:right"><small>Monthly in</small><br><b class="g" style="font-size:20px">${money(mi)}</b></span></div>
+<small>Due in 7 days: <b>${dn}</b> · 🤖 auto ${act.filter(r=>r.auto).length}</small>
+<div style="display:flex;height:10px;border-radius:5px;overflow:hidden;margin:10px 0 4px;background:#8882">${G.map(g=>`<span style="width:${g.m/tot*100}%;background:${g.c}"></span>`).join('')}</div>
+${G.map(g=>`<div class="fl wl-l" style="cursor:pointer;padding:8px 6px;border-radius:10px;${rk==g.k?'background:#8881':''}" onclick="rk='${g.k}';render()"><span style="min-width:0"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${g.c};margin-right:6px"></span><b>${g.i} ${g.n}</b> <small>· ${g.l.length}</small><br><small>${info(g)}</small></span><b style="white-space:nowrap">${money(g.m)}<small>/mo</small></b></div>`).join('')}</div>`}
 function rcv(){if(cvOn())return cplView();const act=S.rec.filter(r=>r.on&&nextOcc(r)),w7=new Date();w7.setDate(w7.getDate()+7);const w=w7.ymd(),
 mo_=act.filter(r=>r.ty!='i').reduce((s,r)=>s+mq(r),0),mi=act.filter(r=>r.ty=='i').reduce((s,r)=>s+mq(r),0),due=act.filter(r=>{const n=nextOcc(r);return n&&n<=w}),
 left=act.filter(r=>r.k=='ins'||r.k=='rep'&&r.nt>0).reduce((s,r)=>s+Math.max(0,((r.k=='ins'?r.n:r.nt)||0)-S.tx.filter(x=>x.rc==r.id).length)*r.amt,0);
-return`<div class="row3"><div class="card">Monthly out<h3 class="r">${money(mo_)}</h3></div><div class="card">Monthly in<h3 class="g">${money(mi)}</h3></div><div class="card">Due in 7 days<h3>${due.length}</h3></div></div><small>Due every month: ${['sub','ins','rep'].map(k=>money(act.filter(r=>r.k==k&&r.ty!='i').reduce((s,r)=>s+mq(r),0))+' '+{sub:'subscriptions',ins:'installments',rep:'repeating'}[k]).join(' · ')}</small>
-<div class="row3"><div class="card">Active<h3>${act.length}</h3></div><div class="card">Installments left<h3>${money(left)}</h3></div><div class="card">Auto-record<h3>${act.filter(r=>r.auto).length}</h3></div></div>
+return`${rcOv(act,mo_,mi,due.length,left)}
 ${rcDueCard()}${cplHub('bh')}<div class="seg">${[['rep','Repeat'],['ins','Installment'],['sub','Subscription']].map(([k,n])=>{const u=S.rec.filter(r=>r.k==k&&rcLate(r)).length;return`<a class="${rk==k?'on':''}" onclick="rk='${k}';render()">${n} (${S.rec.filter(r=>r.k==k).length})${u?` <b class="sdot">${u}</b>`:''}</a>`}).join('')}</div>
 <button onclick="rcEd('','${rk}')">+ Add ${RN[rk]}</button>
 ${wStack(S.rec.filter(r=>r.k==rk)/* finished/paused at the back, soonest due in front */.sort((x,y)=>{const a=x.on&&nextOcc(x)||'',b=y.on&&nextOcc(y)||'';return!a!=!b?(a?1:-1):b.localeCompare(a)}).map(r=>{const n=nextOcc(r),pd=S.tx.filter(x=>x.rc==r.id).length,late=r.on&&rcLate(r);
