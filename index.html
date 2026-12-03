@@ -256,7 +256,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-03.1',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-03.2',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -313,7 +313,7 @@ if(LASTOK)return['ok','Synced · '+ago_(LASTOK),lastSync+' · tap to sync now'];
 function pillHtml(){const[c,t,h]=pillState();return`<button id="stat" class="pill ${c}" onclick="pillTap()" title="${esc(h)}" aria-label="${esc(t+'. '+h)}"><i></i><span>${esc(t)}</span></button>`}
 function pillUpd(){const e=document.getElementById('stat');if(!e)return;const[c,t,h]=pillState();e.className='pill '+c;e.title=h;e.setAttribute('aria-label',t+'. '+h);e.querySelector('span').textContent=t}
 function pillTap(){haptic(8);const[c]=pillState();if(c=='ro')return;if(c=='warn'&&!LS.getItem(SU)){op.sy=1;go('set');return}if(c=='err')return diag();if(c=='warn'&&oldScript){op.sy=1;go('set');return}if(c=='run')return toast(status||'Syncing…');pull(1)}
-addEventListener('online',()=>{pillUpd();pull(1)});addEventListener('offline',pillUpd);setInterval(pillUpd,30000);function toast(m){const e=document.getElementById('toast');if(!e)return;e.textContent=m;e.className='show';clearTimeout(toT);toT=setTimeout(()=>{e.className=''},2600)}
+addEventListener('online',()=>{pillUpd();pull(1)});addEventListener('offline',pillUpd);setInterval(pillUpd,30000);function toast(m){const e=document.getElementById('toast');if(!e)return;e.textContent=m;e.style.pointerEvents='';e.className='show';clearTimeout(toT);toT=setTimeout(()=>{e.className=''},2600)}
 const setStatus=(m,keep)=>{if(m&&!/^(Synced|Syncing|Uploading|Reading|Loading|Local only|Waiting|Testing)/.test(m))toast(m);if(m&&/fail|error|could ?n[o']t|cannot|can't|bad file|⚠|not loaded|denied|wrong|unreadable/i.test(m))logErr(/sync|script|sheet/i.test(m)?'sync':/upload|drive/i.test(m)?'drive':/import|csv/i.test(m)?'import':/pdf|statement/i.test(m)?'pdf':/gold/i.test(m)?'gold':'app',m);status=m;pillUpd();clearTimeout(stT);if(!keep&&!/fail|⚠|error|Syncing|Uploading|Loading/i.test(m))stT=setTimeout(()=>{status=lastSync;pillUpd()},6000)};
 const BANKS=[[/maybank|\bmae\b/,'maybank2u.com.my'],[/cimb/,'cimb.com.my'],[/public ?bank|\bpbe\b/,'pbebank.com'],[/\brhb\b/,'rhbgroup.com'],[/hong ?leong|\bhlb\b|\bhlbb\b/,'hlb.com.my'],[/am ?bank|amonline/,'ambank.com.my'],[/bank ?islam|\bbimb\b/,'bankislam.com'],[/bank ?rakyat/,'bankrakyat.com.my'],[/\bbsn\b|simpanan nasional/,'bsn.com.my'],[/affin/,'affinbank.com.my'],[/alliance/,'alliancebank.com.my'],[/ocbc/,'ocbc.com.my'],[/\buob\b/,'uob.com.my'],[/hsbc/,'hsbc.com.my'],[/standard ?chartered|\bscb\b/,'sc.com'],[/\bciti(bank)?\b/,'citibank.com.my'],[/mbsb/,'mbsbbank.com'],[/agro ?bank/,'agrobank.com.my'],[/muamalat/,'muamalat.com.my'],[/touch ?n ?go|\btng\b/,'tngdigital.com.my'],[/grab/,'grab.com'],[/boost/,'myboost.co'],[/shopee|spaylater/,'shopee.com.my'],[/atome/,'atome.com.my'],[/\basnb\b|\basb\d?\b|\basm\d?\b|amanah saham|\bpnb\b/,'asnb.com.my'],[/kwsp|\bepf\b|kumpulan wang simpanan|employees provident/,'kwsp.gov.my'],[/ptptn|pendidikan tinggi/,'ptptn.gov.my'],[/tabung ?haji/,'tabunghaji.gov.my'],[/public ?gold/,'publicgold.com.my']];
 const bankDom=n=>{n=String(n||'').toLowerCase();const m=BANKS.find(([r])=>r.test(n));return m?m[1]:''};
@@ -669,7 +669,11 @@ let PT=null;function flush(){if(!PT)return true;clearTimeout(PT);PT=null;const o
 addEventListener('pagehide',()=>flush());document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
 function save(){txDirty();clearTimeout(PT);PT=setTimeout(flush,400);render();clearTimeout(timer);timer=setTimeout(sync,1500)}
 function put(k,x){if(RO())return setStatus('👁 View only');const i=S[k].findIndex(y=>y.id==x.id);if(SPC&&k=='tx'&&!x.by&&meName())x.by=meName();x.u=now();i<0?S[k].push(x):S[k][i]=x;save()}
-function rm(k,id){if(RO())return setStatus('👁 View only');S[k]=S[k].filter(x=>x.id!=id);S.del[id]=now();save()}
+let UNDO=null;
+function rm(k,id){if(RO())return setStatus('👁 View only');const x=S[k].find(y=>y.id==id);S[k]=S[k].filter(x=>x.id!=id);S.del[id]=now();save();if(x)undoOffer(k,[x])}
+function undoOffer(k,l){UNDO={k,l};const e=document.getElementById('toast');if(!e)return;e.innerHTML=`Deleted ${l.length>1?l.length+' items':''} <a onclick="undoDel()" style="text-decoration:underline;font-weight:700;margin-left:8px;cursor:pointer">Undo</a>`;e.className='show';e.style.pointerEvents='auto';clearTimeout(toT);toT=setTimeout(()=>{e.className='';e.style.pointerEvents='';UNDO=null},6000)}
+// newer u than the delete mark wins in merge(), so the item comes back on every device
+function undoDel(){if(!UNDO||RO())return;const{k,l}=UNDO,n=now();UNDO=null;l.forEach(x=>{delete S.del[x.id];S[k].push({...x,u:n})});save();toast('↩️ Restored'+(k=='tx'&&l.some(x=>(x.att||[]).length)?'. Receipts stay in Drive trash.':''))}
 function upd(k,id,f,v){const x=S[k].find(y=>y.id==id);x[f]=v;put(k,x)}
 function cfg(f,v){if(RO())return setStatus('👁 View only');S.cfg[f]=v;S.cfg.u=now();save()}
 const SAFEID=/[^\w:.|@-]/g,isCol=v=>typeof v=='string'&&/^#[0-9a-f]{3,8}$/i.test(v);
@@ -1084,6 +1088,12 @@ function fcCalc(H){const c=fcD(),t=today(),D=S.accs.filter(a=>grp(a)=='debit'),i
 daily=c.daily?S.tx.filter(x=>x.date>addD(t,-60)&&x.date<=t&&isSp(x)&&ids.has(x.acc)&&!x.rc).reduce((s,x)=>s-x.amt,0)/60:0,days=[],ser=[];let b=start,lo=start,loD=t,j=0;
 for(let i=0;i<=H;i++){const d=addD(t,i);if(i)b-=daily;while(j<ev.length&&ev[j].d<=d)b+=ev[j++].v;days.push(d);ser.push(b);if(b<lo){lo=b;loD=d}}
 return{start,ev,daily,days,ser,lo,loD,end:b}}
+function bkShort(){if(RO())return'';const t=today(),inc=fcEvents(45).find(e=>e.k=='in'&&e.d>t),pd=inc?inc.d:addD(t,30),
+L=S.accs.filter(a=>grp(a)=='debit'&&!a.virt).map(a=>{const due=S.rec.filter(r=>r.on&&r.start&&r.ty!='i'&&r.acc==a.id&&+r.amt>0).reduce((s,r)=>{const has=new Set(S.tx.filter(x=>x.rc==r.id).map(x=>x.id));return s+rocc(r,pd).filter(d=>(!r.auto||d>=t)&&!has.has(rid(r,d))&&!S.del[rid(r,d)]).length*r.amt},0),b=bal(a);return{a,due,b}}).filter(x=>x.due>x.b+.005);
+if(!L.length)return'';return`<div class="card" style="border-left:4px solid var(--r)"><b>🪫 Not enough for bills ${inc?'before payday':'in the next 30 days'}</b><br><small>Bills due up to ${fmtD(pd)} paid from:</small>${L.map(x=>`<div class="fl wl-l" style="cursor:pointer" onclick="acSheet('${x.a.id}')"><span>${esc(x.a.name)}<br><small>Bills ${money(x.due)} · balance ${money(x.b)}</small></span><b class="r">short ${money(x.due-x.b)}</b></div>`).join('')}<small>Top up these accounts before the bills go out.</small></div>`}
+function wkRecap(){const t=today(),a0=addD(t,-6),b0=addD(t,-13),sp=TX().filter(x=>isSp(x)&&x.date>=b0&&x.date<=t),A=sp.filter(x=>x.date>=a0),a=A.reduce((s,x)=>s-x.amt,0),b=sp.filter(x=>x.date<a0).reduce((s,x)=>s-x.amt,0);if(!sp.length)return'';
+const C={};A.forEach(x=>{const k=mainOf(x.cat)||x.cat||'';C[k]=(C[k]||0)-x.amt});const top=Object.entries(C).sort((x,y)=>y[1]-x[1])[0],tc=top&&cat(top[0]),pc=b?Math.round((a-b)/b*100):null;
+return`<div class="card"><b>📅 Your week</b><div class="fl" style="margin-top:6px"><span><small>Last 7 days</small><br><b style="font-size:20px">${money(a)}</b></span><span style="text-align:right"><small>vs the 7 days before</small><br><b class="${pc>0?'r':'g'}">${pc==null?'–':(pc>0?'▲ ':'▼ ')+Math.abs(pc)+'%'}</b><br><small>${money(b)}</small></span></div>${top?`<small>Top: ${tc.i||''} ${esc(tc.name||'Other')} ${money(top[1])} · ${A.length} spend${A.length==1?'':'s'}</small>`:''}</div>`}
 function fcAlert(){if(RO()||!S.accs.some(a=>grp(a)=='debit'))return'';const c=fcD(),f=fcCalc(30);if(f.lo>=c.min)return'';
 return`<div class="card" onclick="go('fc')" style="cursor:pointer;border-left:4px solid var(--r)"><b>⚠️ Money may run low</b><br><small>Your bank, cash and e-wallets could drop to <b class="r">${money(f.lo)}</b> on ${fmtD(f.loD)}, below your ${money(c.min)} level. Tap to see the forecast ›</small></div>`}
 function fcv(){const c=fcD(),H=c.days,f=fcCalc(H),ro=RO(),set=(k,v)=>`cfg('fc',{...fcD(),${k}:${v}})`,low=f.lo<c.min,st=Math.max(1,Math.round(H/6));
@@ -1604,7 +1614,7 @@ ${R.map(r=>`<div class="fl" style="padding:8px 0;border-top:1px solid var(--line
 function ov(){const tm=TXM(ym).filter(t=>isTax(t)).reduce((a,t)=>a-t.amt,0),m=TXM(ym).filter(t=>!t.tr&&!t.set&&!isNC(t)&&!isTax(t)),inc=sum(m.filter(t=>t.amt>0)),exp=-sum(m.filter(t=>t.amt<0));
 return`<div class="mn ovm"><a onclick="mo(-1)" aria-label="Previous month">‹</a><b>${MN[+ym.slice(5)-1]} ${ym.slice(0,4)}</b><a onclick="mo(1)" aria-label="Next month">›</a></div>
 ${heroHtml(inc,exp,tm)}${ovWal()}${tm?`<small class="ovn">Tax &amp; zakat ${money(tm)} is included in Out, but not counted as spending.</small>`:''}${quickHtml()}
-${SPC&&!RO()?spCard():''}${dueBanner()}${bPace()}${pdNudge()}${fcAlert()}${ovOrder().filter(ovOn).map(k=>OVF[k]()).join('')}${RO()?'':'<div class="ovc"><a onclick="ovCustom()">⚙️ Customize overview</a></div>'}`}
+${SPC&&!RO()?spCard():''}${dueBanner()}${bPace()}${pdNudge()}${fcAlert()}${bkShort()}${wkRecap()}${ovOrder().filter(ovOn).map(k=>OVF[k]()).join('')}${RO()?'':'<div class="ovc"><a onclick="ovCustom()">⚙️ Customize overview</a></div>'}`}
 /* ===== REGISTER ===== */
 function dayLbl(d){const t=today(),y=new Date(t+'T00:00:00');y.setDate(y.getDate()-1);if(d==t)return'Today';if(d==y.ymd())return'Yesterday';const x=new Date(d+'T00:00:00');return['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][x.getDay()]+', '+x.getDate()+' '+MN[x.getMonth()]+(d.slice(0,4)!=t.slice(0,4)?' '+d.slice(0,4):'')}
 function recordsHtml(list,aid,total){if(!list.length)return'<div class="card empty"><span>🧾</span><b>No records here yet</b><small>Tap + to add your first one. It takes a few seconds.</small></div>';
@@ -2493,6 +2503,10 @@ ${subs.map(c=>`<div style="margin:10px 0 0 12px;border-left:2px solid #8886;padd
 <small>Tap an icon to change it and its colour. Use a main category (e.g. Car) with sub-categories (Fuel, Service, Parking). Reports and budgets roll sub-categories up into the main one.</small>`}
 function delCat(id){const k=S.cats.filter(c=>c.p==id);if(!confirm(k.length?`Delete this category? Its ${k.length} sub-categories become main categories.`:'Delete category?'))return;k.forEach(c=>put('cats',{...c,p:''}));rm('cats',id)}
 function moveCat(id){const c=S.cats.find(x=>x.id==id),t=(c.ty||'e')=='e'?'i':'e';put('cats',{...c,ty:t});S.cats.filter(x=>x.p==id).forEach(x=>put('cats',{...x,ty:t}))}
+// shortcut: matches by name keywords only; add brands here as people use them
+const SDG=[['music','🎵',/spotify|apple music|youtube music|joox|deezer|tidal|amazon music/i],['video','🎬',/netflix|disney|hbo|\bmax\b|prime video|viu|iqiyi|astro|tonton|wetv|apple tv|youtube premium/i],['cloud storage','☁️',/icloud|google one|dropbox|onedrive|microsoft 365|office 365/i],['AI','🤖',/chatgpt|openai|claude|gemini|copilot|perplexity/i],['gym','🏋️',/\bgym\b|fitness/i]];
+function subDup(){const L=S.rec.filter(r=>r.on&&r.k=='sub'&&r.ty!='i'&&nextOcc(r)),nm=r=>r.name+' '+((S.shops.find(x=>x.id==r.shop)||{}).name||''),D=SDG.map(([g,i,re])=>({g,i,l:L.filter(r=>re.test(nm(r)))})).filter(x=>x.l.length>1);if(!D.length)return'';
+return`<div class="card" style="border-left:4px solid #f59e0b"><b>👯 Paying twice for the same thing?</b>${D.map(x=>{const m=x.l.map(mq),sv=m.reduce((a,b)=>a+b,0)-Math.max(...m);return`<br><small>${x.i} ${x.l.length} ${x.g} subscriptions: <b>${x.l.map(r=>esc(r.name)).join(', ')}</b>. Keep one and save up to ${money(sv)} a month.</small>`}).join('')}</div>`}
 function rcOv(act,mo_,mi,dn,left){const ex=act.filter(r=>r.ty!='i'),pd=r=>S.tx.filter(x=>x.rc==r.id).length,
 G=[['sub','📺','Subscriptions','#a855f7'],['ins','💳','Installments','#f59e0b'],['rep','🔁','Repeating','#3b82f6']].map(([k,i,n,c])=>{const l=ex.filter(r=>r.k==k);return{k,i,n,c,l,m:l.reduce((s,r)=>s+mq(r),0)}}),tot=G.reduce((s,g)=>s+g.m,0)||1,
 info=g=>{if(!g.l.length)return'None yet';if(g.k=='sub'){const b=[...g.l].sort((x,y)=>mq(y)-mq(x))[0];return money(g.m*12)+' a year · biggest '+esc(b.name)+' '+money(mq(b))}
@@ -2505,7 +2519,7 @@ ${G.map(g=>`<div class="fl wl-l" style="cursor:pointer;padding:8px 6px;border-ra
 function rcv(){if(cvOn())return cplView();const act=S.rec.filter(r=>r.on&&nextOcc(r)),w7=new Date();w7.setDate(w7.getDate()+7);const w=w7.ymd(),
 mo_=act.filter(r=>r.ty!='i').reduce((s,r)=>s+mq(r),0),mi=act.filter(r=>r.ty=='i').reduce((s,r)=>s+mq(r),0),due=act.filter(r=>{const n=nextOcc(r);return n&&n<=w}),
 left=act.filter(r=>r.k=='ins'||r.k=='rep'&&r.nt>0).reduce((s,r)=>s+Math.max(0,((r.k=='ins'?r.n:r.nt)||0)-S.tx.filter(x=>x.rc==r.id).length)*r.amt,0);
-return`${rcOv(act,mo_,mi,due.length,left)}
+return`${rcOv(act,mo_,mi,due.length,left)}${subDup()}
 ${rcDueCard()}${cplHub('bh')}<div class="seg">${[['rep','Repeat'],['ins','Installment'],['sub','Subscription']].map(([k,n])=>{const u=S.rec.filter(r=>r.k==k&&rcLate(r)).length;return`<a class="${rk==k?'on':''}" onclick="rk='${k}';render()">${n} (${S.rec.filter(r=>r.k==k).length})${u?` <b class="sdot">${u}</b>`:''}</a>`}).join('')}</div>
 <button onclick="rcEd('','${rk}')">+ Add ${RN[rk]}</button>
 ${wStack(S.rec.filter(r=>r.k==rk)/* finished/paused at the back, soonest due in front */.sort((x,y)=>{const a=x.on&&nextOcc(x)||'',b=y.on&&nextOcc(y)||'';return!a!=!b?(a?1:-1):b.localeCompare(a)}).map(r=>{const n=nextOcc(r),pd=S.tx.filter(x=>x.rc==r.id).length,late=r.on&&rcLate(r);
@@ -2832,7 +2846,7 @@ function bulkTag(){const v=$('#b_tag').value;bulk(t=>{if(t.tr||t.amt>0)return fa
 function bulkDate(){const d=$('#b_date').value;if(!d)return setStatus('Pick a date');bulk(t=>{unrec(t);t.date=d})}
 function bulkFlip(){if(!confirm('Flip every selected amount? Income becomes expense and expense becomes income.'))return;bulk(t=>{if(t.tr)return false;unrec(t);t.amt=-t.amt;const c=S.cats.find(x=>x.id==t.cat);if(c&&(c.ty||'e')!=(t.amt>0?'i':'e'))t.cat=''})}
 async function selDel(){if(RO())return;const l=S.tx.filter(t=>SELS.has(t.id));if(!l.length)return;if(!confirm('Delete '+l.length+' transactions? Receipts you attached will also move to the Google Drive trash.'))return;
-const ids=l.filter(t=>!t.pay).flatMap(t=>(t.att||[]).map(a=>a.id)),n=now();l.forEach(t=>{S.del[t.id]=n});S.tx=S.tx.filter(t=>!SELS.has(t.id));SELS=new Set();save();
+const ids=l.filter(t=>!t.pay).flatMap(t=>(t.att||[]).map(a=>a.id)),n=now();l.forEach(t=>{S.del[t.id]=n});S.tx=S.tx.filter(t=>!SELS.has(t.id));SELS=new Set();save();undoOffer('tx',l);
 if(ids.length){try{await trash(ids)}catch(e){setStatus('Deleted. Drive files were not removed: '+String(e.message).slice(0,40))}}}
 /* ===== RECONCILIATION ===== */
 const canRec=a=>['debit','credit'].includes(grp(a))&&a.t!='cash';
