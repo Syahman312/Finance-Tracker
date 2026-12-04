@@ -283,8 +283,9 @@ html:is([data-t=neon],[data-t=red]) .qa:not(.tq) a:first-child span{background:l
 @media (max-width:390px){html:is([data-t=neon],[data-t=red]) .qa:not(.tq) span{width:52px;height:52px}}
 @media (min-width:700px){html:is([data-t=neon],[data-t=red]) .qa:not(.tq){justify-content:flex-start;gap:32px}}
 .rch{padding:10px 4px 6px}.rch .big{font-size:30px;font-weight:700;letter-spacing:-.5px;margin:2px 0 12px}.rch .hs div{background:var(--card)}
+html:is([data-t=neon],[data-t=red]) .rch .big.g{text-shadow:0 0 30px color-mix(in srgb,var(--g) 35%,transparent)}
 html:is([data-t=neon],[data-t=red]) .rch .big{font-size:clamp(32px,9vw,42px);letter-spacing:-1.4px;text-shadow:0 0 30px color-mix(in srgb,var(--r) 35%,transparent)}
-html:is([data-t=neon],[data-t=red]) .rch .hs div:first-child b{color:var(--g)}
+html:is([data-t=neon],[data-t=red]) .rch .hs:not(.dyh) div:first-child b{color:var(--g)}
 html:is([data-t=neon],[data-t=red]) .rseg{background:none;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:8px 2px}
 html:is([data-t=neon],[data-t=red]) .seg a{background:#ffffff0a;padding:8px 14px;border-radius:20px}
 /* phone and tablet: floating glass pill menu with all tabs */
@@ -309,7 +310,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-04.12',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-04.13',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -2083,8 +2084,8 @@ const fxNBV=d=>{const dd=d||today();return S.fixed.filter(x=>x.date<=dd&&live(x,
 function acm(){if(cvOn())return cplView();const as=S.accs,gp=S.cfg.gp||0,nbv=fxNBV(),ta=as.filter(a=>!isL(a)).reduce((x,a)=>x+bal(a),0)+nbv,tl=-as.filter(isL).reduce((x,a)=>x+bal(a),0),iv=as.filter(a=>grp(a)=='inv'&&mval(a)!=null),vv=iv.reduce((x,a)=>x+mval(a),0),vc=iv.reduce((x,a)=>x+bal(a),0);
 const seg=`<div class="seg">${Object.keys(GN).map(g=>`<a class="${ag==g?'on':''}" onclick="ag='${g}';render()">${GN[g]} (${as.filter(a=>grp(a)==g).length})</a>`).join('')}<a class="${ag=='fx'?'on':''}" onclick="ag='fx';render()">Fixed assets (${S.fixed.length})</a></div>`;let body;
 if(ag=='fx')body=fxList()
-else body=`<div class="two"><button onclick="acEd('','${ag}')">+ Add ${GN[ag]} account</button><button class="s" onclick="trEd('')">⇄ Transfer</button></div>`+(ag=='inv'?invList(as.filter(a=>grp(a)==ag)):wallet(as.filter(a=>grp(a)==ag),ag))+(ag=='mem'?loyList():'');
-return`<div class="two"><div class="card">Assets<h3 class="g">${money(ta)}</h3></div><div class="card">Owed<h3 class="r">${money(tl)}</h3></div></div>
+else body=`<div class="qa" style="grid-template-columns:repeat(2,1fr);justify-content:center;gap:48px"><a onclick="haptic();acEd('','${ag}')" aria-label="Add ${GN[ag]} account"><span>＋</span><small>Add account</small></a><a onclick="haptic();trEd('')"><span>⇄</span><small>Transfer</small></a></div>`+(ag=='inv'?invList(as.filter(a=>grp(a)==ag)):wallet(as.filter(a=>grp(a)==ag),ag))+(ag=='mem'?loyList():'');
+return`<div class="rch"><small>Assets</small><div class="big g">${mC(ta)}</div><div class="hs dyh" style="grid-template-columns:2fr 1fr"><div><small>Owed</small><b class="r">${money(tl)}</b></div><div><small>Accounts</small><b>${as.length}</b></div></div></div>
 ${nbv?`<small>🏗️ Fixed assets at net book value (${money(nbv)}) are included in assets.</small>`:''}${logoCard()}${bkChk()}${cplHub('nw')}${goldCard()}${iv.length?`<small>📈 Investments with a market value: ${money(vv)} · cost ${money(vc)} · ${vv-vc<0?'loss':'gain'} ${money(Math.abs(vv-vc))}</small>`:''}${seg}${body}<small>Tap an account to open it: records, transfer, pay, adjust, reconcile, edit and reorder.</small>`}
 function tgi(){const t=$('#a_t').value.split('|')[0];{const e=$('#a_shw');if(e)e.style.display=['card','bnpl'].includes(t)?'':'none';const sh=$('#a_sh'),lw=$('#a_lw');if(lw)lw.style.display=sh&&sh.value&&['card','bnpl'].includes(t)?'none':''}{const e=$('#a_dtl');if(e)e.textContent=t=='loan'||t=='borrow'?'Disbursed / started on':'Received / activated on'}{const e=$('#a_stw');if(e)e.style.display=stmtOk({t})?'':'none'}const g=Object.keys(GRP).find(k=>GRP[k].includes(t)),sh=(id,on)=>{const e=$('#'+id);if(e)e.style.display=on?'':'none'};sh('a_c1',g=='credit'&&t!='lend');sh('a_g',t=='gold');sh('a_v',g=='inv'&&t!='gold');sh('a_pw',HTY.includes(t));lnForm()}
 /* show only the fields that fit this kind of account / loan */
