@@ -288,6 +288,12 @@ html:is([data-t=neon],[data-t=red]) .rch .big{font-size:clamp(32px,9vw,42px);let
 html:is([data-t=neon],[data-t=red]) .rch .hs:not(.dyh) div:first-child b{color:var(--g)}
 html:is([data-t=neon],[data-t=red]) .rseg{background:none;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:8px 2px}
 html:is([data-t=neon],[data-t=red]) .seg a{background:#ffffff0a;padding:8px 14px;border-radius:20px}
+html:is([data-t=neon],[data-t=red]) .mgh{font-size:12px;letter-spacing:1.4px;text-transform:uppercase;color:var(--acc)}
+html:is([data-t=neon],[data-t=red]) .mic{width:42px;height:42px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:20px;background:#ffffff0c;border:1px solid #ffffff18;box-shadow:0 0 14px color-mix(in srgb,var(--acc) 18%,transparent)}
+html:is([data-t=neon],[data-t=red]) .mrow{border-top:0;border-radius:14px}
+html:is([data-t=neon],[data-t=red]) .mrow:hover{background:color-mix(in srgb,var(--acc) 10%,transparent)}
+@media (min-width:700px){html:is([data-t=neon],[data-t=red]) .mg{display:grid;grid-template-columns:1fr 1fr;column-gap:6px}html:is([data-t=neon],[data-t=red]) .mgh{grid-column:1/-1}html:is([data-t=neon],[data-t=red]) .mrow{border-top:0}}
+@media (min-width:1300px){html:is([data-t=neon],[data-t=red]) .mg{grid-template-columns:1fr 1fr 1fr}}
 /* phone and tablet: floating glass pill menu with all tabs */
 @media (max-width:1099px){
  html:is([data-t=neon],[data-t=red]) nav{left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));padding:5px;border-radius:30px;border:1px solid #ffffff18;background:color-mix(in srgb,var(--card) 70%,transparent);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);box-shadow:0 12px 34px #000a;overflow:visible}
@@ -310,7 +316,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-04.17',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-04.18',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
