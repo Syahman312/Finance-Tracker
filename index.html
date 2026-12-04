@@ -263,6 +263,24 @@ html:is([data-t=neon],[data-t=red]) header{background:color-mix(in srgb,var(--bg
 @media (min-width:1100px){html:is([data-t=neon],[data-t=red]) header{background:transparent}}
 html:is([data-t=neon],[data-t=red]) nav a.on{color:var(--fg)}
 html:is([data-t=neon],[data-t=red]) nav a.on::before{display:none}
+/* future themes: Overview laid out like the draft (open balance, glass tiles, round glowing buttons) */
+html:is([data-t=neon],[data-t=red]) .mn.ovm{width:max-content;margin:8px auto 4px;gap:10px;font-size:15px;padding:4px;border-radius:24px;background:#ffffff0a;border:1px solid #ffffff14}
+html:is([data-t=neon],[data-t=red]) .mn.ovm a{width:32px;height:32px;padding:0;border-radius:50%;display:grid;place-items:center;background:#ffffff10;color:var(--fg)}
+html:is([data-t=neon],[data-t=red]) .hero{background:none;border:0;box-shadow:none;padding:14px 4px 6px;color:var(--fg)}
+html:is([data-t=neon],[data-t=red]) .hero small{color:var(--mut)}
+html:is([data-t=neon],[data-t=red]) .hero .big{font-size:clamp(34px,10vw,46px);letter-spacing:-1.6px;margin:4px 0 16px;text-shadow:0 0 30px color-mix(in srgb,var(--acc) 35%,transparent)}
+.cts{opacity:.4}
+html:is([data-t=neon],[data-t=red]) .hs div{background:linear-gradient(color-mix(in srgb,var(--card) 85%,transparent),color-mix(in srgb,var(--card) 85%,transparent)) padding-box,linear-gradient(140deg,var(--edge),#ffffff08 50%,var(--edge2)) border-box;border:1px solid transparent;border-radius:18px;padding:10px 12px}
+html:is([data-t=neon],[data-t=red]) .hs b{font-size:clamp(12px,3.6vw,16px)}
+html:is([data-t=neon],[data-t=red]) .hs div:first-child b{color:var(--g)}
+html:is([data-t=neon],[data-t=red]) .hero .chip{background:#ffffff10;border:1px solid #ffffff18}
+html:is([data-t=neon],[data-t=red]) .nudge{background:#ffffff08;border:1px solid #ffffff14;border-radius:20px;padding:9px 14px;color:var(--fg)}
+html:is([data-t=neon],[data-t=red]) .qa:not(.tq){display:flex;justify-content:space-between;margin:14px 2px}
+html:is([data-t=neon],[data-t=red]) .qa:not(.tq) small{color:var(--mut)}
+html:is([data-t=neon],[data-t=red]) .qa:not(.tq) span{width:58px;height:58px;border-radius:50%;background:#ffffff0c;border:1px solid #ffffff18;font-size:22px}
+html:is([data-t=neon],[data-t=red]) .qa:not(.tq) a:first-child span{background:linear-gradient(135deg,var(--acc),var(--acc2));border:0;box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 18%,transparent),0 8px 26px color-mix(in srgb,var(--acc) 55%,transparent)}
+@media (max-width:390px){html:is([data-t=neon],[data-t=red]) .qa:not(.tq) span{width:52px;height:52px}}
+@media (min-width:700px){html:is([data-t=neon],[data-t=red]) .qa:not(.tq){justify-content:flex-start;gap:32px}}
 /* phone and tablet: floating glass pill menu with all tabs */
 @media (max-width:1099px){
  html:is([data-t=neon],[data-t=red]) nav{left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));padding:5px;border-radius:30px;border:1px solid #ffffff18;background:color-mix(in srgb,var(--card) 70%,transparent);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);box-shadow:0 12px 34px #000a;overflow:visible}
@@ -285,7 +303,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-04.9',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-04.10',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -1594,8 +1612,9 @@ ${yrs>0?`${lineSvg(proj.map((_,i)=>i%Math.max(1,Math.ceil(yrs/6))==0||i==yrs?Str
 <div class="fl wl-l"><span><b>At age ${e.ret}</b></span><b>${money(atRet)}</b></div><div class="fl wl-l"><span>In today's money (${e.inf}% inflation)</span><b>${money(real)}</b></div>
 <small>Each month's contribution goes 75% to Akaun Persaraan, 15% to Akaun Sejahtera and 10% to Akaun Fleksibel. Dividends vary every year, so this is an estimate.</small>`:'<small>Enter your age to see the projection.</small>'}</div>`}
 let SKV=false;   // secret key shown in Settings (until you hide it again)
+const mC=v=>money(v).replace(/(\.\d\d)$/,'<span class="cts">$1</span>');
 let NWV=null;function countUp(){const e=document.getElementById('nw');if(!e)return;const to=+e.dataset.v,from=NWV==null?to*.85:NWV;NWV=to;if(Math.abs(to-from)<0.01)return;const t0=performance.now(),D=600;
-const step=n=>{const p=Math.min(1,(n-t0)/D),k=1-Math.pow(1-p,3);e.textContent=money(from+(to-from)*k);if(p<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
+const step=n=>{const p=Math.min(1,(n-t0)/D),k=1-Math.pow(1-p,3);e.innerHTML=mC(from+(to-from)*k);if(p<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
 /* ===== PULSE CARDS: a live summary at the top of each tab ===== */
 const isSp=t=>t.amt<0&&!t.tr&&!t.set&&!isNC(t)&&!isTax(t);
 const mAdd=(m,k)=>new Date(+m.slice(0,4),+m.slice(5)-1+k,1).ymd().slice(0,7);
@@ -1677,7 +1696,7 @@ $('#m').className='modal show';$('#m').innerHTML=`<div style="max-width:520px"><
 ${big?`<small>Biggest purchase: <b>${esc(big.desc||cat(big.cat).name)}</b> · ${money(-big.amt)} on ${dayLbl(big.date)}</small>`:''}<button class="s" onclick="closeM()">Close</button></div>`}
 function streak(){const d=new Set(S.tx.map(t=>t.date)),t=new Date(today()+'T00:00:00');let n=0,i=d.has(today())?0:1;for(;i<400;i++){const x=new Date(t);x.setDate(x.getDate()-i);if(d.has(x.ymd()))n++;else break}return{n,today:d.has(today())}}
 function heroHtml(inc,exp,tm){const nw=S.accs.reduce((s,a)=>s+bal(a),0)+fxNBV(),h=new Date().getHours(),gr=h<12?'Good morning':h<18?'Good afternoon':'Good evening',st=streak(),cur=ym==today().slice(0,7);
-return`<div class="hero"><div class="fl"><small>${gr}${S.cfg.who?', '+esc(S.cfg.who):''} 👋</small>${st.n?`<span class="chip">🔥 ${st.n}-day streak</span>`:''}</div><small>Net worth</small><div class="big" id="nw" data-v="${nw.toFixed(2)}">${money(nw)}</div>
+return`<div class="hero"><div class="fl"><small>${gr}${S.cfg.who?', '+esc(S.cfg.who):''} 👋</small>${st.n?`<span class="chip">🔥 ${st.n}-day streak</span>`:''}</div><small>Net worth</small><div class="big" id="nw" data-v="${nw.toFixed(2)}">${mC(nw)}</div>
 <div class="hs"><div><small>${cur?'In this month':'In '+MN[+ym.slice(5)-1]}</small><b>+${money(inc)}</b></div><div><small>${cur?'Out this month':'Out'}</small><b>−${money(exp+tm)}</b></div><div><small>Left</small><b>${money(inc-exp-tm)}</b></div></div>
 ${!st.today&&!RO()?`<div class="nudge" onclick="edit()">${st.n?`Add today's spending to keep your ${st.n}-day streak going →`:'Record something today to start a streak →'}</div>`:''}</div>`}
 function quickHtml(){if(RO())return'';return`<div class="qa">${[['💸','Expense',"edit()"],['💰','Income',"edit();setT('i')"],['⇄','Transfer',"trEd('')"],['✔','Reconcile',"go('rcn')"],['💰','Savings',"go('sv')"]].map(([i,n,f],k)=>`<a onclick="haptic();${f}"><span>${k==4?'🫙':i}</span><small>${n}</small></a>`).join('')}</div>`}
@@ -1725,7 +1744,7 @@ return`<h4>Investments</h4><div class="card"><div onclick="ag='inv';go('ac')" st
 ${R.map(r=>`<div class="fl" style="padding:8px 0;border-top:1px solid var(--line,#ffffff14);cursor:pointer" onclick="acSheet('${r.a.id}')"><span style="font-size:20px">${lg(r.a)}</span><div style="flex:1;min-width:0"><b>${esc(r.a.name)}</b><br><small>${esc(atN(r.a))}</small></div><div style="text-align:right"><b>${money(r.v)}</b>${r.m!=null?'<br>'+glTag(r.m,r.b):''}</div></div>`).join('')}</div>`}
 function ov(){const tm=TXM(ym).filter(t=>isTax(t)).reduce((a,t)=>a-t.amt,0),m=TXM(ym).filter(t=>!t.tr&&!t.set&&!isNC(t)&&!isTax(t)),inc=sum(m.filter(t=>t.amt>0)),exp=-sum(m.filter(t=>t.amt<0));
 return`<div class="mn ovm"><a onclick="mo(-1)" aria-label="Previous month">‹</a><b>${MN[+ym.slice(5)-1]} ${ym.slice(0,4)}</b><a onclick="mo(1)" aria-label="Next month">›</a></div>
-${heroHtml(inc,exp,tm)}${ovWal()}${tm?`<small class="ovn">Tax &amp; zakat ${money(tm)} is included in Out, but not counted as spending.</small>`:''}${quickHtml()}
+${heroHtml(inc,exp,tm)}${quickHtml()}${ovWal()}${tm?`<small class="ovn">Tax &amp; zakat ${money(tm)} is included in Out, but not counted as spending.</small>`:''}
 ${SPC&&!RO()?spCard():''}${dueBanner()}${bPace()}${pdNudge()}${fcAlert()}${bkShort()}${wkRecap()}${ovOrder().filter(ovOn).map(k=>OVF[k]()).join('')}${RO()?'':'<div class="ovc"><a onclick="ovCustom()">⚙️ Customize overview</a></div>'}`}
 /* ===== REGISTER ===== */
 function dayLbl(d){const t=today(),y=new Date(t+'T00:00:00');y.setDate(y.getDate()-1);if(d==t)return'Today';if(d==y.ymd())return'Yesterday';const x=new Date(d+'T00:00:00');return['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][x.getDay()]+', '+x.getDate()+' '+MN[x.getMonth()]+(d.slice(0,4)!=t.slice(0,4)?' '+d.slice(0,4):'')}
