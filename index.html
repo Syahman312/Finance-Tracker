@@ -272,7 +272,8 @@ html:is([data-t=neon],[data-t=red]) .hero .big{font-size:clamp(34px,10vw,46px);l
 .cts{opacity:.4}
 html:is([data-t=neon],[data-t=red]) .hs div{background:linear-gradient(color-mix(in srgb,var(--card) 85%,transparent),color-mix(in srgb,var(--card) 85%,transparent)) padding-box,linear-gradient(140deg,var(--edge),#ffffff08 50%,var(--edge2)) border-box;border:1px solid transparent;border-radius:18px;padding:10px 12px}
 html:is([data-t=neon],[data-t=red]) .hs b{font-size:clamp(12px,3.6vw,16px)}
-html:is([data-t=neon],[data-t=red]) .hs div:first-child b{color:var(--g)}
+html:is([data-t=neon],[data-t=red]) .hs:not(.dyh) div:first-child b{color:var(--g)}
+html:is([data-t=neon],[data-t=red]) .hero select{max-width:55%;background:#ffffff10!important;border:1px solid #ffffff22!important;border-radius:16px;color:var(--fg)!important}
 html:is([data-t=neon],[data-t=red]) .hero .chip{background:#ffffff10;border:1px solid #ffffff18}
 html:is([data-t=neon],[data-t=red]) .nudge{background:#ffffff08;border:1px solid #ffffff14;border-radius:20px;padding:9px 14px;color:var(--fg)}
 html:is([data-t=neon],[data-t=red]) .qa:not(.tq){display:flex;justify-content:space-between;margin:14px 2px}
@@ -308,7 +309,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-04.11',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-04.12',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -1564,10 +1565,10 @@ L=isL(a),b=L?-bal(a):bal(a),lasts=!L&&avg>0&&b>0?Math.floor(b/avg):null,
 days=[...Array(31)].map((_,i)=>dAgo(30-i)),series=days.map(d=>{const v=bal(a,d);return L?-v:v}),
 recent=mine.filter(x=>x.date<=t).sort((x,y)=>y.date.localeCompare(x.date)).slice(0,25);
 return`<div class="hero"><div class="fl"><small>${lg(a)} ${esc(a.name)}${L?' · owed':''}</small><select onchange="cfg('dAcc',this.value)" aria-label="Choose the daily account" style="width:auto;margin:0;padding:4px 8px;background:#ffffff22;color:#fff;border-color:#ffffff44">${S.accs.map(x=>`<option value="${x.id}" ${x.id==a.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
-<small>${L?'Owed':'Balance'}</small><div class="big">${money(b)}</div>
-<div class="hs"><div><small>Today</small><b>−${money(day)}</b></div><div><small>This week</small><b>−${money(week)}</b></div><div><small>This month</small><b>−${money(month)}</b></div></div>
+<small>${L?'Owed':'Balance'}</small><div class="big">${mC(b)}</div>
+<div class="hs dyh"><div><small>Today</small><b>−${money(day)}</b></div><div><small>This week</small><b>−${money(week)}</b></div><div><small>This month</small><b>−${money(month)}</b></div></div>
 ${lasts!=null?`<div class="nudge" style="cursor:default">At your usual ${money(avg)} a day, this lasts about ${lasts} day${lasts==1?'':'s'}</div>`:''}</div>
-${RO()?'':`<div class="two"><button onclick="RCADD=null;edit('',{acc:'${a.id}'})">💸 Expense</button><button class="s" onclick="trEd('','${a.id}')">⇄ Top up</button></div>`}
+${RO()?'':`<div class="qa" style="grid-template-columns:repeat(2,1fr);justify-content:center;gap:48px"><a onclick="haptic();RCADD=null;edit('',{acc:'${a.id}'})"><span>💸</span><small>Expense</small></a><a onclick="haptic();trEd('','${a.id}')"><span>⇄</span><small>Top up</small></a></div>`}
 <div class="card"><small>${L?'Owed':'Balance'} · last 30 days</small>${lineSvg(days.map((d,i)=>i%10==0?+d.slice(8)+' '+MN[+d.slice(5,7)-1]:''),series,{n:L?'Owed':'Balance',d:0,full:days.map(d=>dayLbl(d))})}</div>
 <h4>Recent on ${esc(a.name)}</h4>${recordsHtml(recent,a.id,recent.length)}
 ${!S.cfg.dAcc?`<small>Showing the account you spend from most. Pick another with the menu at the top; Ledger remembers it.</small>`:''}`}
