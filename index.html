@@ -281,6 +281,11 @@ html:is([data-t=neon],[data-t=red]) .qa:not(.tq) span{width:58px;height:58px;bor
 html:is([data-t=neon],[data-t=red]) .qa:not(.tq) a:first-child span{background:linear-gradient(135deg,var(--acc),var(--acc2));border:0;box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 18%,transparent),0 8px 26px color-mix(in srgb,var(--acc) 55%,transparent)}
 @media (max-width:390px){html:is([data-t=neon],[data-t=red]) .qa:not(.tq) span{width:52px;height:52px}}
 @media (min-width:700px){html:is([data-t=neon],[data-t=red]) .qa:not(.tq){justify-content:flex-start;gap:32px}}
+.rch{padding:10px 4px 6px}.rch .big{font-size:30px;font-weight:700;letter-spacing:-.5px;margin:2px 0 12px}.rch .hs div{background:var(--card)}
+html:is([data-t=neon],[data-t=red]) .rch .big{font-size:clamp(32px,9vw,42px);letter-spacing:-1.4px;text-shadow:0 0 30px color-mix(in srgb,var(--r) 35%,transparent)}
+html:is([data-t=neon],[data-t=red]) .rch .hs div:first-child b{color:var(--g)}
+html:is([data-t=neon],[data-t=red]) .rseg{background:none;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:8px 2px}
+html:is([data-t=neon],[data-t=red]) .seg a{background:#ffffff0a;padding:8px 14px;border-radius:20px}
 /* phone and tablet: floating glass pill menu with all tabs */
 @media (max-width:1099px){
  html:is([data-t=neon],[data-t=red]) nav{left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));padding:5px;border-radius:30px;border:1px solid #ffffff18;background:color-mix(in srgb,var(--card) 70%,transparent);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);box-shadow:0 12px 34px #000a;overflow:visible}
@@ -303,7 +308,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-04.10',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-04.11',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -2643,9 +2648,8 @@ G=[['fam','👨‍👩‍👦','Give to family','#ec4899'],['sub','📺','Subscr
 info=g=>{if(!g.l.length)return'None yet';if(g.k=='sub'){const b=[...g.l].sort((x,y)=>mq(y)-mq(x))[0];return money(g.m*12)+' a year · biggest '+esc(b.name)+' '+money(mq(b))}
 if(g.k=='ins'){const e=g.l.map(r=>{const n=Math.max(0,(r.n||0)-pd(r)),nx=nextOcc(r);return{r,n,d:n&&nx&&r.freq=='m'?addMD(nx,(n-1)*(r.ev||1)):''}}).filter(x=>x.n).sort((x,y)=>x.n-y.n)[0];return money(g.l.reduce((s,r)=>s+Math.max(0,(r.n||0)-pd(r))*r.amt,0))+' left'+(e?' · next to end: '+esc(e.r.name)+(e.d?', '+MN[+e.d.slice(5,7)-1]+' '+e.d.slice(0,4):'')+' ('+e.n+' left)':'')}
 const nx=g.l.map(r=>({r,d:nextOcc(r)})).sort((x,y)=>x.d.localeCompare(y.d))[0];return'Next: '+esc(nx.r.name)+' · '+fmtD(nx.d)};
-return`<div class="card"><div class="fl"><span><small>Monthly out</small><br><b class="r" style="font-size:20px">${money(mo_)}</b></span><span style="text-align:right"><small>Monthly in</small><br><b class="g" style="font-size:20px">${money(mi)}</b></span></div>
-<small>Due in 7 days: <b>${dn}</b> · 🤖 auto ${act.filter(r=>r.auto).length}</small>
-<div style="display:flex;height:10px;border-radius:5px;overflow:hidden;margin:10px 0 4px;background:#8882">${G.map(g=>`<span style="width:${g.m/tot*100}%;background:${g.c}"></span>`).join('')}</div>
+return`<div class="rch"><small>Monthly out</small><div class="big r">${mC(mo_)}</div><div class="hs"><div><small>Monthly in</small><b class="g">${money(mi)}</b></div><div><small>Due in 7 days</small><b>${dn}</b></div><div><small>🤖 Auto</small><b>${act.filter(r=>r.auto).length}</b></div></div></div><div class="card">
+<div style="display:flex;height:10px;border-radius:5px;overflow:hidden;margin:0 0 4px;background:#8882">${G.map(g=>`<span style="width:${g.m/tot*100}%;background:${g.c}"></span>`).join('')}</div>
 ${G.map(g=>`<div class="fl wl-l" style="cursor:pointer;padding:8px 6px;border-radius:10px;${rk==g.k?'background:#8881':''}" onclick="rkGo('${g.k}')"><span style="min-width:0"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${g.c};margin-right:6px"></span><b>${g.i} ${g.n}</b> <small>· ${g.l.length}</small><br><small>${info(g)}</small></span><b style="white-space:nowrap">${money(g.m)}<small>/mo</small></b></div>`).join('')}</div>`}
 // switch Recurring sub-tab and bring its list into view
 function rkGo(k){rk=k;render();const e=$('#rtop');e&&e.scrollIntoView({behavior:'smooth'})}
