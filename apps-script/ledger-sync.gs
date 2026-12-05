@@ -1,0 +1,213 @@
+// LEDGER SYNC — paste into Extensions > Apps Script of a NEW Google Sheet (e.g. "Ledger Data")
+const KEY = 'change-this-secret';   // must be the same as "Secret key" in the app
+
+const GARAGE_ID = '';   // paste the ID of Garage's Google Sheet (in its URL, between /d/ and /edit)
+const VERSION = '2026-11-15.1';   // do not edit — lets the app check this script is up to date
+const KEEP_BACKUPS = 60;   // how many daily backups to keep in the "Ledger backups" Drive folder
+
+const VIEW_KEY = '';   // optional: a second, read-only key you can share so someone can monitor your ledger
+
+function doGet() { return out({ ok: true, msg: 'Ledger sync is running', v: VERSION }); }
+
+function doPost(e) {
+  // Every reply is JSON, even on errors, so the app can always show the real reason.
+  let lock = null;
+  try {
+    const req = JSON.parse(e.postData.contents);
+    if (!KEY || KEY === 'change-this-secret') return out({ error: 'Set your own secret KEY at the top of the script, then redeploy.' });
+    // slow down anyone guessing keys: after 30 wrong keys in 10 minutes, every request waits out the 10 minutes
+    const C = CacheService.getScriptCache(), bad = +(C.get('bad') || 0);
+    if (bad >= 30) return out({ error: 'Too many wrong keys were tried. Wait 10 minutes, then try again.' });
+    const wrong = () => { C.put('bad', String(bad + 1), 600); };
+    if (req.action === 'read') {   // read-only access for linked ledgers
+      if (req.key !== KEY && !(VIEW_KEY && req.key === VIEW_KEY)) { wrong(); return out({ error: 'Wrong key' }); }
+      return out({ data: load(SpreadsheetApp.getActiveSpreadsheet()), v: VERSION });
+    }
+    if (req.key !== KEY) { wrong(); return out({ error: 'Wrong secret key' }); }
+    if (req.log && req.log.length) { try { writeLog(req.log); } catch (x) {} }   // errors the app ran into, for the "Log" tab
+    if (req.action === 'backups') return out({ list: backups(), v: VERSION });
+    if (req.action === 'backup') { backupNow('manual'); return out({ list: backups(), v: VERSION }); }
+    if (req.action === 'check') return out({ bad: checkFiles(req.fids || []), v: VERSION });
+    if (req.action === 'restore') return out(restore(req));
+    if (req.action === 'price') {   // read a price from a web page
+      const html = UrlFetchApp.fetch(req.url, { muteHttpExceptions: true, headers: { 'User-Agent': 'Mozilla/5.0' } }).getContentText();
+      const i = req.after ? html.indexOf(req.after) : 0;
+      if (i < 0) return out({ error: 'Text not found on the page' });
+      const m = html.slice(i + (req.after || '').length).match(/([0-9][0-9,]*\.?[0-9]*)/);
+      return out(m ? { price: parseFloat(m[1].replace(/,/g, '')) } : { error: 'No number found' });
+    }
+    if (req.action === 'get') {   // file preview — only files that belong to your ledger or Garage
+      let gk = ''; try { gk = GARAGE_ID ? JSON.stringify(garage()) : ''; } catch (x) {}
+      const known = JSON.stringify(load(SpreadsheetApp.getActiveSpreadsheet()) || {}) + gk;
+      if (!/^[\w-]{20,}$/.test(req.fid || '') || known.indexOf(req.fid) < 0) return out({ error: 'That file is not linked to your ledger' });
+      const f = DriveApp.getFileById(req.fid);
+      return out({ mime: f.getMimeType(), data: Utilities.base64Encode(f.getBlob().getBytes()) });
+    }
+    if (req.action && req.action !== 'sync') return out({ error: 'Unknown request: ' + req.action });
+    if (!req.data || typeof req.data !== 'object' || !req.data.cfg) return out({ error: 'No ledger data was sent' });
+    const P = PropertiesService.getScriptProperties(), rev = +(P.getProperty('rev') || 0);
+    const empty = ['tx', 'stm', 'cats', 'accs', 'shops', 'bills', 'buds', 'govr', 'fixed', 'rec', 'pay', 'rcm', 'recs', 'goals'].every(k => !(req.data[k] || []).length)
+      && !Object.keys(req.data.del || {}).length && !req.cfgChanged;
+    let g = null, gerr = '';
+    if (req.garage) { try { g = garage(); } catch (x) { gerr = String(x); } }
+    // nothing new from this device and nothing new on the server: a quick reply, no data sent back
+    const ep = P.getProperty('ep') || '', lbk = +(P.getProperty('bk') || 0);
+    if (empty && req.since && +req.since === rev) return out({ same: true, rev: rev, garage: g, gerr: gerr, v: VERSION, ep: ep, lbk: lbk });
+    lock = LockService.getScriptLock();
+    if (!lock.tryLock(25000)) { lock = null; return out({ error: 'Another device is syncing right now. It will try again by itself in a moment.', busy: true }); }
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    let merged = load(ss), nrev = +(P.getProperty('rev') || 0);
+    if (!merged && !req.full) return out({ resend: true, rev: nrev, v: VERSION });   // the Sheet is empty: the app must send everything, not just recent changes
+    if (!empty || !merged) {
+      const before = merged ? JSON.stringify(merged) : '';
+      merged = merge(merged, req.data);
+      if (JSON.stringify(merged) !== before) { store(ss, merged); nrev++; P.setProperty('rev', String(nrev)); if (req.part !== 'more') view(ss, merged); }   // only a real change counts
+    }
+    if (req.part === 'more') return out({ ok: true, rev: nrev, v: VERSION, ep: ep });   // more pieces of this upload are coming
+    // a backup once a day, even if the daily timer was never switched on
+    if (Date.now() - lbk > 20 * 3600 * 1000) { try { backupNow('auto', merged); } catch (x) {} }
+    if (g === null) { try { g = garage(); } catch (x) { gerr = String(x); } }
+    return out({ data: merged, rev: nrev, garage: g, gerr: gerr, v: VERSION, ep: ep, lbk: +(P.getProperty('bk') || 0) });
+  } catch (err) { return out({ error: String(err && err.message || err) }); }
+  finally { if (lock) lock.releaseLock(); }
+}
+const out = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+function sheet(ss, n) { return ss.getSheetByName(n) || ss.insertSheet(n); }
+
+// raw data lives in a hidden "_data" tab; the readable tabs are rebuilt on every sync
+function load(ss) { const s = sheet(ss, '_data'), n = s.getLastRow(); if (!n) return null; const t = s.getRange(1, 1, n, 1).getValues().map(r => r[0]).join(''); if (!t) return null; try { return JSON.parse(t); } catch (e) { throw new Error('Stored data in the _data tab is damaged, so nothing was overwritten: ' + e); } }
+function store(ss, d) { const s = sheet(ss, '_data'), j = JSON.stringify(d), rows = []; for (let i = 0; i < j.length; i += 40000) rows.push([j.slice(i, i + 40000)]); s.clear(); s.getRange(1, 1, rows.length, 1).setValues(rows); s.hideSheet(); }
+
+function merge(a, b) {
+  if (!a) return b;
+  const del = Object.assign({}, a.del || {}); for (const k in (b.del || {})) del[k] = Math.max(del[k] || 0, b.del[k]);
+  const ac = a.cfg || {}, bc = b.cfg || {}, r = { cfg: (bc.u || 0) > (ac.u || 0) ? bc : ac, del };
+  for (const k of ['tx', 'stm', 'cats', 'accs', 'shops', 'bills', 'buds', 'govr', 'fixed', 'rec', 'pay', 'rcm', 'recs', 'goals']) {
+    const m = {}; [].concat(a[k] || [], b[k] || []).forEach(x => { if (!m[x.id] || x.u > m[x.id].u) m[x.id] = x; });
+    r[k] = Object.values(m).filter(x => !(del[x.id] >= x.u));
+  }
+  return r;
+}
+
+function view(ss, d) {
+  const cat = Object.fromEntries(d.cats.map(c => [c.id, c.i + ' ' + c.name])), acc = Object.fromEntries(d.accs.map(a => [a.id, a.name])), shp = Object.fromEntries((d.shops || []).map(x => [x.id, x.name]));
+  write(ss, 'Transactions', ['Date', 'Description', 'Category', 'Shop', 'Account', 'Amount', 'Note', 'Receipts'],
+    d.tx.slice().sort((x, y) => y.date.localeCompare(x.date)).map(t => [t.date, t.desc, cat[t.cat] || '', shp[t.shop] || '', acc[t.acc] || '', t.amt, t.note || '', (t.att || []).map(a => a.link).join('\n')]));
+  // balances worked out the same way as the app: transfers both sides, credit accounts as amounts owed, fixed-asset purchases and Garage costs included
+  const isL = a => ['card', 'loan', 'borrow', 'bnpl'].includes(a.t), dl = (t, id) => t.tr ? (t.acc == id ? -t.amt : 0) + (t.to == id ? t.amt : 0) : (t.acc == id ? t.amt : 0);
+  let gl = []; try { gl = garageTx(d); } catch (x) {}
+  const all = (d.tx || []).concat(gl, (d.fixed || []).filter(x => x.acc).map(x => ({ acc: x.acc, amt: -(x.cost || 0) })));
+  write(ss, 'Accounts', ['Account', 'Type', 'Balance', 'Owed'], (d.accs || []).map(a => { const b = (isL(a) ? -(a.open || 0) : (a.open || 0)) + all.reduce((s, t) => s + dl(t, a.id), 0); return [a.name, a.t || 'bank', isL(a) ? '' : b, isL(a) ? -b : '']; }));
+  write(ss, 'Payslips', ['Pay date', 'Employer', 'Basic', 'Allowances', 'Gross', 'Deductions', 'Net', 'Payslip'],
+    (d.pay || []).slice().sort((x, y) => y.date.localeCompare(x.date)).map(p => {
+      const al = (p.allow || []).reduce((s, x) => s + (x.v || 0), 0), de = (p.ded || []).reduce((s, x) => s + (x.v || 0), 0);
+      return [p.date, p.employer || '', p.basic || 0, al, (p.basic || 0) + al, de, (p.basic || 0) + al - de, (p.att || []).map(a => a.link).join('\n')];
+    }));
+  write(ss, 'Goals', ['Goal', 'Type', 'Target', 'Target date', 'Set aside (manual goals)', 'Items done', 'Achieved'],
+    (d.goals || []).map(x => [x.name, x.kind || '', x.target || 0, x.date || '', x.mode == 'acc' ? 'tracks an account' : (x.cons || []).reduce((s, c) => s + (c.v || 0), 0),
+      (x.items || []).filter(i => i.done).length + ' / ' + (x.items || []).length, x.done || '']));
+  write(ss, 'Statements', ['Month', 'Account', 'File', 'Link'], d.stm.map(s => [s.month, acc[s.acc] || '', s.name, s.link]));
+}
+function write(ss, n, h, rows) {
+  const s = sheet(ss, n); s.clear();
+  s.getRange(1, 1, 1, h.length).setValues([h]).setFontWeight('bold');
+  if (rows.length) s.getRange(2, 1, rows.length, h.length).setValues(rows);
+  s.setFrozenRows(1);
+}
+
+// Reads Garage's sheet (read-only) so fuel-ups and services show up in Ledger automatically
+function garage() {
+  if (!GARAGE_ID) return [];
+  const sh = SpreadsheetApp.openById(GARAGE_ID).getSheets()[0], keep = ['id', 'kind', 'car', 'date', 'cost', 'item', 'name', 'brand', 'place', 'notes', 'rid', 'odo'], o = [];
+  sh.getDataRange().getValues().forEach(r => {
+    if (!r[0] || r[0] === 'id') return;
+    let i; try { i = JSON.parse(r[1]); } catch (e) { return; }
+    if (i.deleted) return;
+    const x = {}; Object.keys(i).forEach(k => { if (JSON.stringify(i[k]).length < 600) x[k] = i[k]; }); o.push(x);
+  });
+  return o;
+}
+
+// Run this ONCE from the editor (choose "authorize" in the function menu, then Run). It allows Drive access for
+// file previews and backups, and switches on the daily backup. Running it again is harmless.
+function authorize() { DriveApp.getRootFolder(); SpreadsheetApp.getActiveSpreadsheet(); UrlFetchApp.fetch('https://www.google.com'); installBackup(); backupNow('first'); }
+
+/* ---------- backups: a copy of the whole ledger in Drive › "Ledger backups", one per day ---------- */
+function installBackup() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'dailyBackup').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('dailyBackup').timeBased().everyDays(1).atHour(3).create();
+}
+function dailyBackup() { backupNow('daily'); }
+function bkFolder() {
+  const P = PropertiesService.getScriptProperties(), id = P.getProperty('bkf');
+  if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (x) {} }
+  const f = DriveApp.createFolder('Ledger backups'); P.setProperty('bkf', f.getId()); return f;
+}
+function backupNow(tag, data) {
+  const d = data || load(SpreadsheetApp.getActiveSpreadsheet()); if (!d) return null;
+  const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd_HHmm');
+  const blob = Utilities.gzip(Utilities.newBlob(JSON.stringify(d), 'application/json', 'ledger.json'), 'ledger-' + stamp + '-' + tag + '.json.gz');
+  const folder = bkFolder(), f = folder.createFile(blob);
+  f.setDescription((d.tx || []).length + ' transactions');
+  PropertiesService.getScriptProperties().setProperty('bk', String(Date.now()));
+  const all = []; const it = folder.getFiles(); while (it.hasNext()) all.push(it.next());
+  all.sort((a, b) => b.getDateCreated() - a.getDateCreated()).slice(KEEP_BACKUPS).forEach(x => x.setTrashed(true));
+  return f.getId();
+}
+function backups() {
+  const o = []; const it = bkFolder().getFiles();
+  while (it.hasNext()) { const f = it.next(); o.push({ id: f.getId(), name: f.getName(), t: f.getDateCreated().getTime(), size: f.getSize(), info: f.getDescription() || '' }); }
+  return o.sort((a, b) => b.t - a.t);
+}
+function readBackup(id) {
+  const f = DriveApp.getFileById(id), folder = bkFolder(); let inside = false; const ps = f.getParents();
+  while (ps.hasNext()) if (ps.next().getId() === folder.getId()) inside = true;
+  if (!inside) throw new Error('That file is not one of your ledger backups');
+  const b = f.getBlob(), t = /\.gz$/.test(f.getName()) ? Utilities.ungzip(b.setContentType('application/x-gzip')).getDataAsString() : b.getDataAsString();
+  return JSON.parse(t);
+}
+// Puts a backup (or a file the app sends) back as the ledger. Every device reloads it on its next sync.
+function restore(req) {
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(25000)) return { error: 'Another device is syncing right now. Try again in a moment.', busy: true };
+  try {
+    const d = req.fid ? readBackup(req.fid) : req.data;
+    if (!d || typeof d !== 'object' || !d.cfg || !Array.isArray(d.tx)) return { error: 'That backup is not a ledger file' };
+    try { backupNow('before-restore'); } catch (x) {}
+    const t = Date.now() + 1000, del = Object.assign({}, d.del || {});
+    ['tx', 'stm', 'cats', 'accs', 'shops', 'bills', 'buds', 'govr', 'fixed', 'rec', 'pay', 'rcm', 'recs', 'goals'].forEach(k => { d[k] = d[k] || []; d[k].forEach(x => { x.u = t; delete del[x.id]; }); });
+    d.del = del; d.cfg.u = t;
+    const ss = SpreadsheetApp.getActiveSpreadsheet(), P = PropertiesService.getScriptProperties();
+    store(ss, d); view(ss, d);
+    const rev = +(P.getProperty('rev') || 0) + 1, ep = 'e' + t; P.setProperty('rev', String(rev)); P.setProperty('ep', ep);
+    return { ok: true, ep: ep, rev: rev, n: d.tx.length, v: VERSION };
+  } finally { lock.releaseLock(); }
+}
+
+/* ---------- checks which receipt / statement files are missing or in the Drive trash ---------- */
+function checkFiles(ids) {
+  const bad = {};
+  ids.slice(0, 150).forEach(id => {
+    if (!/^[\w-]{20,}$/.test(id)) { bad[id] = 'bad'; return; }
+    try { if (DriveApp.getFileById(id).isTrashed()) bad[id] = 'trash'; } catch (x) { bad[id] = 'missing'; }
+  });
+  return bad;
+}
+
+/* ---------- error log from the app, newest at the bottom of the "Log" tab ---------- */
+function writeLog(list) {
+  const s = sheet(SpreadsheetApp.getActiveSpreadsheet(), 'Log');
+  if (!s.getLastRow()) { s.appendRow(['Time', 'Device', 'App version', 'Area', 'What happened', 'Details']); s.setFrozenRows(1); }
+  list.slice(0, 50).forEach(x => s.appendRow([new Date(+x.t || Date.now()), String(x.dev || '').slice(0, 60), String(x.v || ''), String(x.a || ''), String(x.m || '').slice(0, 300), String(x.d || '').slice(0, 500)]));
+  const n = s.getLastRow(); if (n > 2001) s.deleteRows(2, n - 2001);
+}
+
+// Garage costs as the app shows them (including your edits and hidden entries), for the Accounts tab
+function garageTx(d) {
+  if (!GARAGE_ID) return [];
+  const ov = {}; (d.govr || []).forEach(o => ov[o.id] = o);
+  const cfg = d.cfg || {}, acc0 = cfg.gAcc || ((d.accs || [])[0] || {}).id;
+  return garage().filter(i => i.date && +i.cost > 0 && i.kind != 'car').map(i => {
+    const o = ov['g:' + i.id]; if (o && o.h) return null; const f = (o && o.f) || {};
+    return { acc: f.acc || acc0, amt: f.amt != null ? f.amt : -Math.abs(+i.cost) };
+  }).filter(Boolean);
+}
