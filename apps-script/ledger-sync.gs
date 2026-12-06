@@ -10,6 +10,19 @@ const KEEP_BACKUPS = 60;   // how many daily backups to keep in the "Ledger back
 
 const VIEW_KEY = '';   // optional: a second, read-only key you can share so someone can monitor your ledger
 
+// Run once: pick "setup" in the toolbar, press Run, allow access. Makes the Members tab and says what is still missing.
+function setup() {
+  const m = members();
+  UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo', { muteHttpExceptions: true });   // asks Google for the permission sign-in needs
+  const todo = [];
+  if (!CLIENT_ID) todo.push('Paste your Client ID into CLIENT_ID (line 3).');
+  if (KEY === 'change-this-secret') todo.push('Set your own KEY (line 2), or set it to \'\' to use only Sign in with Google.');
+  todo.push('Then Deploy > Manage deployments > Edit > Version: New version > Deploy.');
+  const msg = 'Members: ' + m.map(x => x.email + ' (' + x.role + ')').join(', ') + '\n' + todo.join('\n');
+  Logger.log(msg);
+  return msg;
+}
+
 function doGet() { return out({ ok: true, msg: 'Ledger sync is running', v: VERSION }); }
 
 function doPost(e) {
