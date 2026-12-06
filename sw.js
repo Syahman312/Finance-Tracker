@@ -52,3 +52,13 @@ self.addEventListener('fetch', e => {
       () => { clearTimeout(t); saved().then(m => send(m || Response.error())); });
   }));
 });
+
+// tapping a Ledger notification opens Ledger (or brings it to the front) on the page it is about
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(L => {
+    const w = L.find(c => c.url.startsWith(self.registration.scope));
+    return w ? w.focus().then(c => c.navigate ? c.navigate(url) : c) : clients.openWindow(url);
+  }));
+});
