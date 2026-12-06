@@ -5,7 +5,7 @@ const CLIENT_ID = '';   // turns on Sign in with Google: paste your Google Clien
 // role: owner (everything), edit (add and change records), view (read only). active FALSE locks that person out at once.
 
 const GARAGE_ID = '';   // paste the ID of Garage's Google Sheet (in its URL, between /d/ and /edit)
-const VERSION = '2026-12-07.1';   // do not edit — lets the app check this script is up to date
+const VERSION = '2026-12-06.1';   // do not edit — lets the app check this script is up to date
 const KEEP_BACKUPS = 60;   // how many daily backups to keep in the "Ledger backups" Drive folder
 
 const VIEW_KEY = '';   // optional: a second, read-only key you can share so someone can monitor your ledger
@@ -70,7 +70,7 @@ function doPost(e) {
     if (req.action && req.action !== 'sync') return out({ error: 'Unknown request: ' + req.action });
     if (!req.data || typeof req.data !== 'object' || !req.data.cfg) return out({ error: 'No ledger data was sent' });
     const P = PropertiesService.getScriptProperties(), rev = +(P.getProperty('rev') || 0);
-    const empty = ['tx', 'stm', 'cats', 'accs', 'shops', 'bills', 'buds', 'govr', 'fixed', 'rec', 'pay', 'rcm', 'recs', 'goals', 'home'].every(k => !(req.data[k] || []).length)
+    const empty = ['tx', 'stm', 'cats', 'accs', 'shops', 'bills', 'buds', 'govr', 'fixed', 'rec', 'pay', 'rcm', 'recs', 'goals'].every(k => !(req.data[k] || []).length)
       && !Object.keys(req.data.del || {}).length && !req.cfgChanged;
     let g = null, gerr = '';
     if (req.garage) { try { g = garage(); } catch (x) { gerr = String(x); } }
@@ -143,7 +143,7 @@ function merge(a, b) {
   if (!a) return b;
   const del = Object.assign({}, a.del || {}); for (const k in (b.del || {})) del[k] = Math.max(del[k] || 0, b.del[k]);
   const ac = a.cfg || {}, bc = b.cfg || {}, r = { cfg: (bc.u || 0) > (ac.u || 0) ? bc : ac, del };
-  for (const k of ['tx', 'stm', 'cats', 'accs', 'shops', 'bills', 'buds', 'govr', 'fixed', 'rec', 'pay', 'rcm', 'recs', 'goals', 'home']) {
+  for (const k of ['tx', 'stm', 'cats', 'accs', 'shops', 'bills', 'buds', 'govr', 'fixed', 'rec', 'pay', 'rcm', 'recs', 'goals']) {
     const m = {}; [].concat(a[k] || [], b[k] || []).forEach(x => { if (!m[x.id] || x.u > m[x.id].u) m[x.id] = x; });
     r[k] = Object.values(m).filter(x => !(del[x.id] >= x.u));
   }
@@ -235,7 +235,7 @@ function restore(req) {
     if (!d || typeof d !== 'object' || !d.cfg || !Array.isArray(d.tx)) return { error: 'That backup is not a ledger file' };
     try { backupNow('before-restore'); } catch (x) {}
     const t = Date.now() + 1000, del = Object.assign({}, d.del || {});
-    ['tx', 'stm', 'cats', 'accs', 'shops', 'bills', 'buds', 'govr', 'fixed', 'rec', 'pay', 'rcm', 'recs', 'goals', 'home'].forEach(k => { d[k] = d[k] || []; d[k].forEach(x => { x.u = t; delete del[x.id]; }); });
+    ['tx', 'stm', 'cats', 'accs', 'shops', 'bills', 'buds', 'govr', 'fixed', 'rec', 'pay', 'rcm', 'recs', 'goals'].forEach(k => { d[k] = d[k] || []; d[k].forEach(x => { x.u = t; delete del[x.id]; }); });
     d.del = del; d.cfg.u = t;
     const ss = SpreadsheetApp.getActiveSpreadsheet(), P = PropertiesService.getScriptProperties();
     store(ss, d); view(ss, d);
