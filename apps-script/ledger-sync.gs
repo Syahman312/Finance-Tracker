@@ -1,8 +1,11 @@
 // LEDGER SYNC — paste into Extensions > Apps Script of a NEW Google Sheet (e.g. "Ledger Data")
-const KEY = 'change-this-secret';   // must be the same as "Secret key" in the app
+const KEY = 'change-this-secret';   // old way in: must match "Secret key" in the app. Once every device uses Sign in with Google, set it to '' to switch it off
+const CLIENT_ID = '';   // turns on Sign in with Google: paste your Google Client ID (the same one as in Ledger's Settings)
+// Who may sign in: the "Members" tab (email, name, role, active). It is made on first use with you as owner.
+// role: owner (everything), edit (add and change records), view (read only). active FALSE locks that person out at once.
 
 const GARAGE_ID = '';   // paste the ID of Garage's Google Sheet (in its URL, between /d/ and /edit)
-const VERSION = '2026-11-15.1';   // do not edit — lets the app check this script is up to date
+const VERSION = '2026-12-06.1';   // do not edit — lets the app check this script is up to date
 const KEEP_BACKUPS = 60;   // how many daily backups to keep in the "Ledger backups" Drive folder
 
 const VIEW_KEY = '';   // optional: a second, read-only key you can share so someone can monitor your ledger
@@ -14,16 +17,24 @@ function doPost(e) {
   let lock = null;
   try {
     const req = JSON.parse(e.postData.contents);
-    if (!KEY || KEY === 'change-this-secret') return out({ error: 'Set your own secret KEY at the top of the script, then redeploy.' });
+    const keyOn = !!KEY && KEY !== 'change-this-secret';
+    if (!keyOn && !CLIENT_ID) return out({ error: 'Set CLIENT_ID (for Sign in with Google) or your own secret KEY at the top of the script, then deploy a New version.' });
     // slow down anyone guessing keys: after 30 wrong keys in 10 minutes, every request waits out the 10 minutes
     const C = CacheService.getScriptCache(), bad = +(C.get('bad') || 0);
     if (bad >= 30) return out({ error: 'Too many wrong keys were tried. Wait 10 minutes, then try again.' });
     const wrong = () => { C.put('bad', String(bad + 1), 600); };
     if (req.action === 'read') {   // read-only access for linked ledgers
-      if (req.key !== KEY && !(VIEW_KEY && req.key === VIEW_KEY)) { wrong(); return out({ error: 'Wrong key' }); }
+      const rm = req.sess ? who(req, keyOn) : null;
+      if (!(rm && !rm.err) && !(keyOn && req.key === KEY) && !(VIEW_KEY && req.key === VIEW_KEY)) { wrong(); return out({ error: 'Wrong key' }); }
       return out({ data: load(SpreadsheetApp.getActiveSpreadsheet()), v: VERSION });
     }
-    if (req.key !== KEY) { wrong(); return out({ error: 'Wrong secret key' }); }
+    if (req.action === 'signin') return out(signin(req, wrong));
+    const me = who(req, keyOn);
+    if (!me) { wrong(); return out({ error: req.sess ? 'Your sign-in on this device has ended. Sign in with Google again in Settings.' : 'Wrong secret key', signin: req.sess ? 1 : 0 }); }
+    if (me.err) return out({ error: me.err, signin: 1 });
+    if (req.action === 'signout') { PropertiesService.getScriptProperties().deleteProperty('s_' + hash(req.sess || '')); return out({ ok: true }); }
+    if (req.action === 'restore' && me.role !== 'owner') return out({ error: 'Only the owner can restore a backup.' });
+    if (me.role === 'view' && !['get', 'check', 'backups'].includes(req.action)) return out({ error: me.email + ' can only view this ledger. The owner can change the role in the Members tab.' });
     if (req.log && req.log.length) { try { writeLog(req.log); } catch (x) {} }   // errors the app ran into, for the "Log" tab
     if (req.action === 'backups') return out({ list: backups(), v: VERSION });
     if (req.action === 'backup') { backupNow('manual'); return out({ list: backups(), v: VERSION }); }
@@ -71,6 +82,43 @@ function doPost(e) {
   } catch (err) { return out({ error: String(err && err.message || err) }); }
   finally { if (lock) lock.releaseLock(); }
 }
+
+// ---- Sign in with Google: checked once per device, then the device keeps its own pass (only a hash of it is stored here)
+const hash = t => Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(t))).slice(0, 43);
+function members() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let s = ss.getSheetByName('Members');
+  if (!s) { s = ss.insertSheet('Members'); s.appendRow(['email', 'name', 'role', 'active']); const o = Session.getEffectiveUser().getEmail(); if (o) s.appendRow([o, 'Owner', 'owner', true]); }
+  return s.getDataRange().getValues().slice(1)
+    .filter(r => r[0] && (r[3] === true || String(r[3]).toUpperCase() === 'TRUE'))
+    .map(r => { const role = String(r[2] || '').trim().toLowerCase(); return { email: String(r[0]).trim().toLowerCase(), name: String(r[1] || ''), role: ['owner', 'edit', 'view'].includes(role) ? role : 'view' }; });
+}
+const member = e => members().find(m => m.email === String(e || '').trim().toLowerCase()) || null;
+function signin(req, wrong) {
+  if (!CLIENT_ID) return { error: 'Sign in with Google is off: paste your Client ID into CLIENT_ID at the top of the script, then deploy a New version.' };
+  const r = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?access_token=' + encodeURIComponent(req.at || ''), { muteHttpExceptions: true });
+  let t = {}; try { t = JSON.parse(r.getContentText() || '{}'); } catch (x) {}
+  if (r.getResponseCode() !== 200 || !t.email) { wrong(); return { error: 'Google did not accept this sign-in. Try again.' }; }
+  if (t.aud !== CLIENT_ID && t.azp !== CLIENT_ID) { wrong(); return { error: 'This sign-in is for a different app. Check CLIENT_ID in the script.' }; }
+  if (String(t.email_verified) !== 'true') return { error: 'Verify your Google email address first.' };
+  const m = member(t.email);
+  if (!m) { wrong(); return { error: t.email + ' is not in the Members tab of the Ledger sheet. Ask the owner to add it.' }; }
+  const sess = Utilities.getUuid() + Utilities.getUuid();
+  PropertiesService.getScriptProperties().setProperty('s_' + hash(sess), JSON.stringify({ email: m.email, at: Date.now() }));
+  return { sess: sess, email: m.email, name: m.name, role: m.role, v: VERSION };
+}
+// a member signed in on this device, or the old secret key (treated as the owner)
+function who(req, keyOn) {
+  if (req.sess) {
+    const P = PropertiesService.getScriptProperties(), k = 's_' + hash(req.sess), s = P.getProperty(k);
+    if (!s) return null;
+    const m = member(JSON.parse(s).email);
+    if (!m) { P.deleteProperty(k); return { err: 'This Google account is no longer active in the Members tab.' }; }
+    return m;
+  }
+  return keyOn && req.key === KEY ? { email: '', name: 'Secret key', role: 'owner' } : null;
+}
+
 const out = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 function sheet(ss, n) { return ss.getSheetByName(n) || ss.insertSheet(n); }
 
