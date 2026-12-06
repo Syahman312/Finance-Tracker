@@ -16,6 +16,14 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   const r = e.request;
+  // Android share sheet (manifest share_target): keep the photo, then open the app to read it
+  if (r.method === 'POST' && new URL(r.url).pathname.endsWith('/share')) {
+    e.respondWith((async () => {
+      try { const f = (await r.formData()).get('f'); if (f && f.size) await (await caches.open('share-inbox')).put('./_shared', new Response(f, { headers: { 'content-type': f.type || 'image/jpeg' } })); } catch (x) {}
+      return Response.redirect('./#shared', 303);
+    })());
+    return;
+  }
   if (r.method !== 'GET') return;
   if (r.url.startsWith(PDFJS)) {   // saved copy first; the version never changes
     e.respondWith(caches.match(r).then(m => m || fetch(r).then(res => {
