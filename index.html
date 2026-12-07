@@ -337,7 +337,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-07.11',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-07.12',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -960,9 +960,12 @@ function bkChk(){const D=S.accs.filter(a=>['bank','fd'].includes(a.t)&&!a.dCls),
 const over=Object.values(G).filter(g=>g.v>250000),dm=D.filter(dormant);if(!over.length&&!dm.length)return'';
 return`<div class="card"><b>🏦 Bank checks</b>${over.map(g=>`<div class="ffn">${esc(g.n.join(', '))}: ${money(g.v)} in one bank. PIDM protects about RM250,000 per bank, so think about moving the rest to another bank.</div>`).join('')}${dm.map(a=>`<div class="ffn" style="cursor:pointer" onclick="acSheet('${a.id}')">${esc(a.name)}: no activity since ${fmtD(dormant(a))}. Make a small deposit or transfer so it does not go dormant.</div>`).join('')}</div>`}
 function lnInt(a){const L=a&&lnSch(a);if(!L)return null;const sm=l=>l.reduce((s,x)=>s+x,0);return{k:L.k,n:L.n,paid:sm(L.xs.slice(0,L.k)),left:sm(L.xs.slice(L.k))}}
+// interest category by what it is for, so reports can split finance costs (names all contain "interest" so fsInt picks them up)
+const INTC={card:['cint','Credit card interest & fees','💳'],bnpl:['cint_bn','PayLater interest','🛍️'],home:['cint_home','House loan interest','🏠'],car:['cint_car','Car loan interest','🚗'],pl:['cint_pl','Personal loan interest','💵'],bt:['cint_bt','Balance transfer interest','🔁'],edu:['cint_edu','Study loan interest','🎓']};
+function intCatOf(a){const d=a&&(INTC[a.t]||(a.t=='loan'&&INTC[a.lk]));if(!d)return lnCat();let c=S.cats.find(x=>x.id==d[0]);if(!c){c={id:d[0],name:d[1],i:d[2],color:'#f46a6a',ty:'e',u:now()};S.cats.push(c)}return c.id}
 function lnCat(){let c=S.cats.find(x=>x.id=='clint');if(!c){c={id:'clint',name:'Loan interest',i:'🏦',color:'#f46a6a',ty:'e',u:now()};S.cats.push(c)}return c.id}
 // loans with "record interest" on: one expense a month on the loan, so the owed balance and Reports include interest
-const LT=()=>S.accs.filter(a=>a.t=='loan'&&a.ai).flatMap(a=>{const L=lnSch(a);return L?L.xs.slice(0,L.k).map((x,i)=>({id:'li:'+a.id+':'+i,li:1,u:0,date:addMD(a.dAct,i),desc:'Loan interest · '+a.name,amt:-Math.round(x*100)/100,cat:'clint',acc:a.id,shop:'',note:'',att:[]})):[]});
+const LT=()=>S.accs.filter(a=>a.t=='loan'&&a.ai).flatMap(a=>{const L=lnSch(a);return L?L.xs.slice(0,L.k).map((x,i)=>({id:'li:'+a.id+':'+i,li:1,u:0,date:addMD(a.dAct,i),desc:'Loan interest · '+a.name,amt:-Math.round(x*100)/100,cat:intCatOf(a),acc:a.id,shop:'',note:'',att:[]})):[]});
 const lnInst=(P,r,n,rm)=>!(P>0&&n>0)?0:rm=='flat'?(P+P*(r||0)/100*n/12)/n:pmtM(P,(r||0)/1200,n);
 const LK={home:['🏠','House loan (mortgage)','mg'],car:['🚗','Car loan (hire purchase)','hp'],pl:['💵','Personal loan','pl'],bt:['🔁','Balance transfer','cc'],edu:['🎓','Study loan (PTPTN etc.)','ot']},atN=a=>a&&a.t=='loan'&&LK[a.lk]?LK[a.lk][1]:AT[(a&&a.t)||'bank'];
 const DSRT={mg:['🏠','Mortgage'],hp:['🚗','Hire purchase'],pl:['💳','Personal loan'],ot:['📄','Other loan'],cc:['🧾','Card instalment']};
@@ -1255,10 +1258,10 @@ function relBlk(y,h){const T=taxCalc(y),l=T.auto.concat(T.tags).filter(r=>r.clai
 // statements pack laid out per MFRS 101 / 107 / 116, current period with comparatives
 const fsN=v=>Math.abs(v)<0.005?'–':(v<0?'(':'')+Math.abs(v).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2})+(v<0?')':'');
 const fsInt=c=>/interest|finance charge|faedah|riba/i.test(c.name||'');
-function fsPL(f,t){const P=PL(f,t,1),inc={},exp={},o={inc:0,dg:P.inc._dg||0,dep:P.exp._dep||0,dl:P.exp._dl||0,fin:0,adj:P.adj,unk:P.unk,tax:P.tax};
+function fsPL(f,t){const P=PL(f,t,1),inc={},exp={},finM={},o={inc:0,dg:P.inc._dg||0,dep:P.exp._dep||0,dl:P.exp._dl||0,fin:0,adj:P.adj,unk:P.unk,tax:P.tax};
 Object.entries(P.inc).forEach(([c,v])=>{if(c[0]=='_')return;const m=mainOf(c),k=cat(m).name||'Other income';inc[k]=(inc[k]||0)+v;o.inc+=v});
-Object.entries(P.exp).forEach(([c,v])=>{if(c[0]=='_')return;if(fsInt(cat(c))||fsInt(cat(mainOf(c)))){o.fin+=v;return}const k=cat(mainOf(c)).name||'Other expenses';exp[k]=(exp[k]||0)+v});
-o.ex=sum2(exp);o.pbt=o.inc+o.dg-o.ex-o.dep-o.dl-o.fin+o.adj+o.unk;o.pat=o.pbt-o.tax;return{...o,incM:inc,expM:exp}}
+Object.entries(P.exp).forEach(([c,v])=>{if(c[0]=='_')return;if(fsInt(cat(c))||fsInt(cat(mainOf(c)))){o.fin+=v;const k=cat(c).name||'Interest';finM[k]=(finM[k]||0)+v;return}const k=cat(mainOf(c)).name||'Other expenses';exp[k]=(exp[k]||0)+v});
+o.ex=sum2(exp);o.pbt=o.inc+o.dg-o.ex-o.dep-o.dl-o.fin+o.adj+o.unk;o.pat=o.pbt-o.tax;return{...o,incM:inc,expM:exp,finM}}
 const fsCur=(a,d)=>{const o=-bal(a,d);if(o<=0.005||a.t=='card'||a.t=='bnpl')return o;const rp=repAmt(a);if(a.lend&&a.lend<=addD(d,365))return o;return rp>0?Math.min(o,rp*12):0};
 function fsBS(d){const v=t=>S.accs.filter(a=>t.includes(a.t||'bank')).reduce((s,a)=>s+bal(a,d),0),L=t=>-v(t),
 ar=S.bills.filter(b=>b.k=='ar'&&inR(b.date,'',d)).reduce((s,b)=>s+out(b,d),0),ap=S.bills.filter(b=>b.k=='ap'&&inR(b.date,'',d)).reduce((s,b)=>s+out(b,d),0),
@@ -1293,10 +1296,11 @@ const NL=[['gen','General information',`<p>These are the personal financial stat
 ['bor','Borrowings',(()=>{const x=acL(['loan','borrow','card','bnpl'],1);return x?x+tb([['Current (due within 12 months)','',B1.stb,B0.stb,'i'],['Non-current','',B1.ltb,B0.ltb,'i'],['Total','',B1.stb+B1.ltb,B0.stb+B0.ltb,'gt']],end,ld(t0))+'<p>The current portion is 12 months of the repayment set on each account, or the whole balance for credit cards, BNPL and borrowings ending within 12 months. Where no repayment is set, the balance is shown as non-current.</p>':''})()],
 ['pay','Trade and other payables',(()=>{const a=S.bills.filter(b=>b.k=='ap'&&inR(b.date,'',t)).reduce((s,b)=>s+out(b,t),0),b=S.bills.filter(b=>b.k=='ap'&&inR(b.date,'',t0)).reduce((s,b)=>s+out(b,t0),0);return nz(a,b)?tb([['Trade payables (unpaid bills)','',a,b,'i'],['Total','',a,b,'gt']],end,ld(t0)):''})()],
 ['exp','Expenses by nature',tb(top(P1.expM,P0.expM,15).concat([['Total','',P1.ex,P0.ex,'gt']]),c1,c0)],
+['fin','Finance costs',Object.keys(P1.finM).length+Object.keys(P0.finM).length?tb(top(P1.finM,P0.finM,15).concat([['Total','',P1.fin,P0.fin,'gt']]),c1,c0):''],
 ['tax','Income tax and zakat',TR]].filter(x=>x[2]);
 const N={};NL.forEach((x,i)=>N[x[0]]=i+1);
 const pl=tb([['Income','','','','h'],...top(P1.incM,P0.incM,8),R('Gain on disposal of property, plant and equipment','',P1.dg,P0.dg,'i'),['Total income','',P1.inc+P1.dg,P0.inc+P0.dg,'t'],
-['Expenses','','','','h'],['Expenses by nature',N.exp,-P1.ex,-P0.ex,'i'],R('Depreciation of property, plant and equipment',N.ppe,-P1.dep,-P0.dep,'i'),R('Loss on disposal of property, plant and equipment','',-P1.dl,-P0.dl,'i'),R('Finance costs','',-P1.fin,-P0.fin,'i'),
+['Expenses','','','','h'],['Expenses by nature',N.exp,-P1.ex,-P0.ex,'i'],R('Depreciation of property, plant and equipment',N.ppe,-P1.dep,-P0.dep,'i'),R('Loss on disposal of property, plant and equipment','',-P1.dl,-P0.dl,'i'),R('Finance costs',N.fin||'',-P1.fin,-P0.fin,'i'),
 R('Balance adjustments','',P1.adj,P0.adj,'i'),R('Unclassified items (no category)','',P1.unk,P0.unk,'i'),['Profit / (loss) before tax','',P1.pbt,P0.pbt,'t'],['Income tax and zakat',N.tax,-P1.tax,-P0.tax],['Profit / (loss) for the '+yr,'',P1.pat,P0.pat,'t'],
 ['Other comprehensive income','',0,0],['Total comprehensive income for the '+yr,'',P1.pat,P0.pat,'gt']],c1,c0);
 const bs=tb([['ASSETS','','','','h'],['Non-current assets','','','','h'],R('Property, plant and equipment',N.ppe,B1.ppe,B0.ppe,'i'),R('Investments',N.inv,B1.inv,B0.inv,'i'),R('Retirement savings (EPF / KWSP)',N.inv,B1.epf,B0.epf,'i'),['','',B1.nca,B0.nca,'t'],
@@ -1872,7 +1876,7 @@ return{pct:1,lines:[{id:'emp',k:'s',n:'Employment income',ty:'i'},{id:'oin',k:'s
 {id:'liv',k:'s',n:'Living costs',ty:'e',def:1},{id:'trn',k:'s',n:'Transport',ty:'e'},{id:'adm',k:'s',n:'Admin & bills',ty:'e'},{id:'te',k:'t',n:'Total operating expenses',f:{liv:1,trn:1,adm:1}},
 {id:'op',k:'t',n:'Operating surplus',f:{ti:1,te:-1}},{id:'fin',k:'s',n:'Financing costs',ty:'e'},{id:'pbt',k:'t',n:'Surplus before tax',f:{op:1,fin:-1}},{id:'tax',k:'x',n:'Less: income tax (PCB) & zakat'},{id:'pat',k:'t',n:'Net surplus',f:{pbt:1,tax:-1}}],map:m}};
 const rlNow=()=>S.cfg.rl&&S.cfg.rl.lines&&S.cfg.rl.lines.length?S.cfg.rl:rlDef();
-function rlSec(L,cid,ty){const secs=L.lines.filter(l=>l.k=='s'&&l.ty==ty),ok=id=>secs.find(l=>l.id==id);return ok(L.map[cid])||ok(L.map[mainOf(cid)])||(cid=='clint'&&secs.find(l=>/financ|interest/i.test(l.n)))||secs.find(l=>l.def)||secs[0]}
+function rlSec(L,cid,ty){const secs=L.lines.filter(l=>l.k=='s'&&l.ty==ty),ok=id=>secs.find(l=>l.id==id);return ok(L.map[cid])||ok(L.map[mainOf(cid)])||(fsInt(cat(cid))&&secs.find(l=>/financ|interest/i.test(l.n)))||secs.find(l=>l.def)||secs[0]}
 function rlCalc(f,t,L){const{inc,exp,tax,adj,unk}=PL(f,t,1),V={},M={};L.lines.forEach(l=>{if(l.k=='s'){V[l.id]=0;M[l.id]={}}});const put_=(m,ty)=>Object.entries(m).forEach(([c,v])=>{const s=rlSec(L,c,ty);if(!s)return;V[s.id]+=v;M[s.id][c]=(M[s.id][c]||0)+v});
 put_(inc,'i');put_(exp,'e');L.lines.forEach(l=>{if(l.k=='x')V[l.id]=tax});L.lines.forEach(l=>{if(l.k=='t')V[l.id]=Object.entries(l.f||{}).reduce((s,[id,sg])=>s+(V[id]||0)*sg,0)});
 const ti=L.lines.filter(l=>l.k=='s'&&l.ty=='i').reduce((s,l)=>s+V[l.id],0),lost=(L.lines.some(l=>l.k=='s'&&l.ty=='i')?0:sum2(inc))+(L.lines.some(l=>l.k=='s'&&l.ty=='e')?0:sum2(exp));return{V,M,ti,lost,tax,adj,unk}}
@@ -3800,7 +3804,7 @@ catch(e){return setStatus('Upload failed: '+e.message)}}
 if(t.g){if(($('#f_grule')||{}).checked&&t.gs)gRuleAdd(t.gs,t.acc);put('govr',{id:t.id,h:0,f:{date:t.date,desc:t.desc,amt:t.amt,cat:t.cat,acc:t.acc,shop:t.shop,note:t.note,att:t.att,tag:t.tag,place:t.place,geo:t.geo,ev:t.ev,wty:t.wty}});closeM();return}
 if(rem.length){try{await trash(rem)}catch(e){}}const ot=S.tx.find(x=>x.id==t.id);if(ot&&(ot.amt!=t.amt||ot.date!=t.date||ot.acc!=t.acc||(ot.to||'')!=(t.to||''))&&unrec(ot))setStatus('This transaction was reconciled — it is now un-reconciled because you changed it');const bnOn=!cur.bn&&g('type')=='e'&&['bnpl','card'].includes((acc(t.acc)||{}).t)&&$('#bn_n')&&+$('#bn_n').value>0;if(bnOn){const x=bnNum(),bp=acc(t.acc),f0=$('#bn_d').value||addMD(t.date,1),nm=(t.desc||'BNPL')+' · '+bp.name;t.bn={n:x.n,fee:x.fee,int:x.int,inst:x.inst};const rm=v=>'RM'+v.toFixed(2);t.note=(`${bp.name} ${x.n} month${x.n>1?'s':''} × ${rm(x.inst)}${x.int?' · interest '+rm(x.int):''}${x.fee?' · fee '+rm(x.fee):''}`+(t.note?' · '+t.note:''));
  const kc=(re,mk)=>(S.cats.find(k=>k.ty!='i'&&re.test(k.name))||{}).id||mk();// interest lands in an interest category so reports show it as Finance costs
- if(x.int>0)S.tx.push({id:uid(),u:now(),date:t.date,desc:nm+' interest',amt:-x.int,tr:0,acc:t.acc,to:'',cat:kc(/interest|finance charge|faedah|riba/i,intCat),shop:t.shop,note:'BNPL interest',att:[]});
+ if(x.int>0)S.tx.push({id:uid(),u:now(),date:t.date,desc:nm+' interest',amt:-x.int,tr:0,acc:t.acc,to:'',cat:intCatOf(bp),shop:t.shop,note:'BNPL interest',att:[]});
  if(x.fee>0)S.tx.push({id:uid(),u:now(),date:t.date,desc:nm+' fee',amt:-x.fee,tr:0,acc:t.acc,to:'',cat:kc(/fee|charge|caj/i,feeCat),shop:t.shop,note:'BNPL fee',att:[]});
  S.rec.push({id:uid(),k:'ins',name:nm,ty:bp.t=='card'?'cc':'bn',amt:x.inst,acc:$('#bn_pf').value,to:t.acc,cat:'',shop:'',freq:'m',ev:1,start:f0,end:addMD(f0,x.n-1),n:0,nt:x.n,on:true,auto:false,u:now()})}
 put('tx',t);if(!id&&RCADD&&(t.acc==RCADD.acc||t.to==RCADD.acc)&&tab=='rcn'){mInit();rcSet(t,RCADD.acc,{cl:1});if(RCADD.si!=null&&RCX.st&&RCX.st[RCADD.si]){const k='g'+uid();RCX.st[RCADD.si].m=k;RCX.mt[t.id]=k;RCX.selS=[]}save();setStatus('Added and ticked')}RCADD=null;closeM()}
