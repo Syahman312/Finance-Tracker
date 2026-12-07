@@ -337,7 +337,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-07.20',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-07.22',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -1045,13 +1045,13 @@ if(flat){const TI=P*rate*n/12,inst=+L.inst||(P+TI)/n,k0=Math.min(n,gDueBy(d0,asO
 const r=rate/12,inst=+L.inst||gPmt(P,r,n),pre=L.pre||{};let bal=P,i=0,paidN=0,balNow=P;
 while(bal>0.005&&i<n+600){const d=gAddM(d0,i),iv=bal*r,pay=Math.min(inst,bal+iv);bal=bal+iv-pay;Object.entries(pre).forEach(([pd,a])=>{if(pd>gAddM(d0,i-1)&&pd<=d)bal=Math.max(0,bal-(+a||0))});i++;if(d<=asOf){paidN=i;balNow=bal}}
 return{flat,inst,paidN,leftN:Math.max(0,i-paidN),bal:balNow,eir:rate*100,end:gAddM(d0,i-1),d0}}
-// Garage loans with their figures; 'acc' is the Ledger account you linked, if any
+// Garage loans with their figures; 'acc' is the Ledger account you linked, or the one the Garage car names (finLoan). '' in gln = unlinked on purpose
 const gLink=()=>S.cfg.gln||{};
 function gLoans(){const G=gItems(),cars={};G.filter(i=>i.kind=='car').forEach(c=>cars[c.id]=c);
-return G.filter(i=>i.kind=='loan').map(L=>{const c=gLoanCalc(L);if(!c)return null;const car=cars[L.carId]||{};const a=S.accs.find(x=>x.id==gLink()[L.id]);return{L,c,car,acc:a||null,name:L.name||((car.name||'Car')+' loan')}}).filter(x=>x&&x.c.leftN>0)}
+return G.filter(i=>i.kind=='loan').map(L=>{const c=gLoanCalc(L);if(!c)return null;const car=cars[L.carId]||{};const fl=String(car.finLoan||'').trim().toLowerCase(),a=S.accs.find(x=>x.id==gLink()[L.id])||(fl&&gLink()[L.id]!==''&&S.accs.find(x=>isL(x)&&(x.name||'').trim().toLowerCase()==fl));return{L,c,car,acc:a||null,name:L.name||((car.name||'Car')+' loan')}}).filter(x=>x&&x.c.leftN>0)}
 // the ones Ledger should count by themselves (not linked to an account, so never counted twice)
 const gLoose=()=>gLoans().filter(x=>!x.acc);
-function gLinkSet(lid,aid){if(RO())return;const m={...gLink()};if(aid)m[lid]=aid;else delete m[lid];cfg('gln',m)}
+function gLinkSet(lid,aid){if(RO())return;const m={...gLink()};m[lid]=aid||'';cfg('gln',m)}
 function gLinkNew(lid){if(RO())return;const x=gLoans().find(y=>y.L.id==lid);if(!x)return;const id=uid();
 S.accs.push({id,name:x.name,t:'loan',color:'#f59e0b',open:+x.c.bal.toFixed(2),pmode:'fixed',pay:+x.c.inst.toFixed(2),due:+(x.L.date||today()).slice(8),lend:x.c.end,u:now()});
 const m={...gLink(),[lid]:id};S.cfg.gln=m;S.cfg.u=now();save();setStatus('Created the loan account "'+x.name+'" and linked it')}
@@ -2707,6 +2707,10 @@ else{const a=S.accs.find(y=>y.id==id);if(a&&a.t=='card'){a.lend=end;a.u=t}}
 S.tx.push({id:uid(),u:t,date:d,desc:'Balance transfer from '+c.name,amt:+x.P.toFixed(2),tr:1,acc:id,to:cid,cat:'',shop:'',note:'Balance transfer',att:[]});
 if(x.fee>0)S.tx.push({id:uid(),u:t,date:d,desc:'Balance transfer fee',amt:-x.fee,tr:0,acc:id,to:'',cat:fc,shop:'',note:'Balance transfer',att:[]});
 closeM();save();setStatus('🔁 Moved '+money(x.P)+' from '+c.name+' to '+acc(id).name)}
+// Recurring items charged to a card, with the bill each lands on (statement day -> due day)
+function crBill(a,d){const s=+a.stmt,du=+a.due;if(!s||!du)return'';const y=+d.slice(0,4),m=+d.slice(5,7),st=dueOn(y,+d.slice(8)<=s?m:m+1,s);return dueOn(+st.slice(0,4),+st.slice(5,7)+(du>s?0:1),du)}
+function crHtml(a){const L=S.rec.filter(r=>r.on!==false&&r.ty!='i'&&r.acc==a.id&&!S.del[r.id]).map(r=>[r,nextOcc(r)]).filter(x=>x[1]).sort((x,y)=>x[1].localeCompare(y[1]));if(!L.length)return'';
+return`<h4>🔁 Charged to this card every month</h4>${L.map(([r,d])=>{const b=crBill(a,d);return`<div class="fl wl-l"><span>${esc(r.name)}<br><small>${fmtD(d)}${b?' → '+fmtD(b)+' bill':''}</small></span><b class="r">${money(-r.amt)}</b></div>`}).join('')}<div class="fl wl-l"><b>Fixed each month</b><b class="r">${money(-L.reduce((t,[r])=>t+ +r.amt,0))}</b></div>`}
 function acSheet(id){const a=S.accs.find(x=>x.id==id);if(!a)return;const b=bal(a),lb=isL(a),i=dueInfo(a),ro=RO(),
 rec=TX().filter(t=>t.acc==id||t.to==id).sort((x,y)=>y.date.localeCompare(x.date)).slice(0,5),
 act=(ic,n,f)=>`<a onclick="closeM();${f}"><span>${ic}</span>${n}</a>`;
@@ -2717,7 +2721,7 @@ return d.length?`<div class="acd">${d.map(([k,v])=>`<div class="fl"><small>${k}<
 ${a.t=='loan'?`<h4>📄 Loan agreement</h4>${(a.docs||[]).map(x=>`<div class="fl wl-l"><a onclick="pv('${x.id}')">📎 ${esc(x.name)}</a>${ro?'':`<a onclick="lnDocDel('${id}','${x.id}')">✕</a>`}</div>`).join('')||'<small>No file yet. Upload the agreement so it is kept in your Google Drive.</small>'}${ro?'':`<button class="s" onclick="$('#lnf').click()">⬆️ Upload agreement (PDF or photo)</button><input id="lnf" type="file" accept="application/pdf,image/*" hidden onchange="lnDoc('${id}',this.files[0]);this.value=''">`}${lnSch(a)?`<div class="sfs" style="margin-top:6px"><a onclick="lnPx('${id}')">🧮 Pay extra</a><a onclick="lnTbl('${id}')">📅 Schedule</a>${a.rm!='flat'?`<a onclick="lnRate('${id}')">📈 Rate changes</a>`:''}</div>`:''}`:''}
 <div class="acg">${act('🧾','Records',`fa='${id}';fc='';q='';rv='l';go('tx')`)}${ro?'':act('⇄','Transfer',`trEd('${id}')`)+(i&&i.amt>0?act('💸','Pay',`trEd('${payFrom()}','${id}',${i.amt.toFixed(2)})`):'')+act('⚖️','Adjust',`adjEd('${id}')`)+(a.t=='card'&&owedOf(a)>0?act('🔁','Balance transfer',`btEd('${id}')`):'')+(canRec(a)?act('✔','Reconcile',`rcStart('${id}','')`):'')}${lb?act('🕓','History',`lifeView('${id}')`):''}${ro?'':act('✏️','Edit',`acEd('${id}')`)}${GRP.debit.includes(a.t)&&(a.qr||!ro)?act('📱','My QR',`qrShow('${id}')`):''}</div>
 ${hasH(a)?holdHtml(a):''}${a.t=='card'?cbHtml(a):''}${ro?'':`<div class="fl wl-l"><small>Position in the list</small><span class="sfs" style="margin:0"><a onclick="mvAc('${id}',-1);acSheet('${id}')">▲ Up</a><a onclick="mvAc('${id}',1);acSheet('${id}')">▼ Down</a></span></div>`}
-<h4>Latest records</h4>${rec.map(t=>{const v=dl(t,id),k=t.tr?'⇄ '+(t.acc==id?'To '+acc(t.to).name:'From '+acc(t.acc).name):(cat(t.cat).i||'')+' '+(t.desc||cat(t.cat).name);return`<div class="fl wl-l" style="cursor:pointer" onclick="closeM();edit('${t.id}')"><span>${esc(k)}<br><small>${dayLbl(t.date)}</small></span><b class="${v<0?'r':'g'}">${money(v)}</b></div>`}).join('')||'<small>No records yet</small>'}
+${lb?crHtml(a):''}<h4>Latest records</h4>${rec.map(t=>{const v=dl(t,id),k=t.tr?'⇄ '+(t.acc==id?'To '+acc(t.to).name:'From '+acc(t.acc).name):(cat(t.cat).i||'')+' '+(t.desc||cat(t.cat).name);return`<div class="fl wl-l" style="cursor:pointer" onclick="closeM();edit('${t.id}')"><span>${esc(k)}<br><small>${dayLbl(t.date)}</small></span><b class="${v<0?'r':'g'}">${money(v)}</b></div>`}).join('')||'<small>No records yet</small>'}
 ${ro?'':vaultBtn('a',a.id,a.name+' statement','')}<button class="s" style="margin-top:10px" onclick="closeM()">Close</button></div>`;$('#m').className='modal show'}
 function acEd(id,g){const a=S.accs.find(x=>x.id==id)||{id:'',name:'',t:(GRP[g]||GRP.debit)[0],color:'#4f8cff',open:0,lim:0},t0=a.t||'bank',
 sel=Object.keys(GRP).map(k=>`<optgroup label="${GN[k]}">${GRP[k].map(t=>`<option value="${t}" ${t0==t&&!(t=='loan'&&LK[a.lk])?'selected':''}>${t=='loan'?'📉 Loan (other)':AT[t]}</option>`+(t=='loan'?Object.entries(LK).map(([lk,v])=>`<option value="loan|${lk}" ${t0=='loan'&&a.lk==lk?'selected':''}>${v[0]} ${v[1]}</option>`).join(''):'')).join('')}</optgroup>`).join('');
