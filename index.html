@@ -337,7 +337,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-07.13',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-07.17',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -359,6 +359,26 @@ accs:[['a1','Cash','#22c55e'],['a2','Bank','#4f8cff']].map(([id,name,color])=>({
 S.bills=S.bills||[];S.buds=S.buds||[];S.govr=S.govr||[];S.fixed=S.fixed||[];S.rec=S.rec||[];S.pay=S.pay||[];S.rcm=S.rcm||[];S.recs=S.recs||[];S.goals=S.goals||[];
 // PayLater plans saved before 2026-12-07.13 kept the instalment count in nt; installments count with n
 S.rec.forEach(r=>{if(r.k=='ins'&&!r.n&&r.nt>0){r.n=r.nt;r.u=now()}});
+// one-off repair (2026-12-07): the RM780 Factory Eyewear plan was booked twice on top of Maybank's own EzyPay lines. Runs once; synced like any edit
+if(!S.cfg.fx780){const T=id=>S.tx.find(x=>x.id==id),gone=(k,id)=>{if(S[k].some(x=>x.id==id)){S[k]=S[k].filter(x=>x.id!=id);S.del=S.del||{};S.del[id]=now()}};
+ gone('tx','0zsflskmxd2hgnf');gone('rec','1968ud8mxd2hgnf');gone('tx','i:1qwxcgs-1');// extra RM70.20 interest (already in the RM175.80 bank charge), extra monthly payment, copy of the 9 Nov EzyPay payment
+ const w=T('i:v8db6-1');if(w&&!w.tr)Object.assign(w,{tr:1,amt:70.85,to:'03lat0qmweq081f',cat:'',note:'EzyPay instalment 1/12 · Factory Eyewear',u:now()});// first instalment billed to the card, not a new expense
+ const f=T('i:1trjlm3-1');if(f&&!f.note.includes('2/12')){f.note='EzyPay instalment 2/12 · Factory Eyewear';f.u=now()}
+ // follow the card statement: Maybank bills each EzyPay instalment as principal + MGMT FEE every month, so the RM175.80 upfront charge becomes 12 x RM5.85 + 12 x RM8.80
+ const E='03lat0qmweq081f',K='14go9xrmweq081f',d9=k=>{const x=new Date(2026,10+k,9);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-09'},ic=intCat();
+ gone('tx','i:hu90g2-1');
+ const fee=(p,nm,a,ds)=>ds.forEach((d,i)=>{if(!S.tx.some(x=>x.id==p+i))S.tx.push({id:p+i,date:d,acc:E,amt:-a,cat:ic,desc:nm+' interest ('+(i+1)+'/12)',note:'EzyPay MGMT FEE',u:now()})});
+ fee('fx780e','Factory Eyewear',5.85,['2026-10-23',...[...Array(11)].map((_,i)=>d9(i))]);
+ fee('fx780a','ACCA',8.80,['2026-10-23',...[...Array(11)].map((_,i)=>d9(i))]);
+ // ACCA plan was also booked twice: card refund as income + a second expense on EzyPay
+ gone('tx','i:13hv4nq-1');
+ const p0=T('i:rdumif-1');if(p0&&!p0.bn)Object.assign(p0,{bn:{n:12,fee:0,int:105.6,inst:106.63},note:'Maybank MBB AL-IKHWAN 12 months × RM106.63 · interest RM105.60 · '+p0.note,u:now()});// same as the RM780 plan
+ const r=T('i:5ro6a7-1');if(r&&!r.tr)Object.assign(r,{tr:1,acc:E,to:K,amt:1173.95,cat:'',note:'ACCA moved to EzyPay 12 months',u:now()});
+ const a2=T('i:12z5s3a-1');if(a2&&!a2.tr)Object.assign(a2,{tr:1,amt:106.63,to:E,cat:'',note:'EzyPay instalment 1/12 · ACCA',u:now()});
+ const a3=T('i:25ltsn-1');if(a3&&!a3.note.includes('2/12')){a3.note='EzyPay instalment 2/12 · ACCA';a3.u=now()}
+ // recurring payments stop at the last instalment
+ [['kwzx3ebmwvenfo2','2027-09-09'],['m1asutnmwveltjl','2027-09-09']].forEach(([id,e])=>{const x=S.rec.find(y=>y.id==id);if(x&&!x.end){x.end=e;x.u=now()}});
+ S.cfg.fx780=1;S.cfg.u=now()}
 S.cats.forEach(c=>{if(!c.ty)c.ty=(c.id=='c6'||/salary|income|bonus|interest|dividend|refund/i.test(c.name))?'i':'e'});
 if(!S.cats.some(c=>c.id=='cadj')&&!(S.del||{}).cadj)S.cats.push({id:'cadj',name:'Balance adjustment',i:'⚖️',color:'#94a3b8',ty:'e',u:0});
 S.shops=S.shops||[['s1','Shell','🐚'],['s2','Petronas','⛽'],['s3',"Lotus's",'🛒'],['s4','Shopee','🧡'],['s5','Grab','🚖'],['s6','Starbucks','☕']].map(([id,name,i])=>({id,name,i,color:'#94a3b8',u:0}));
@@ -3771,7 +3791,7 @@ $('#m').className='modal show';tg()}
 function setT(k){$('#f_type').value=k;tg()}
 function fxm(){const m=$('#fx_m');if(!m)return;$('#fx_rb').style.display=m.value=='rb'?'':'none';$('#fx_cu').style.display=m.value=='cu'?'':'none'}
 function tg(){const v=$('#f_type').value,t=v=='t',f=v=='f';if(!t&&!f){const c=$('#f_cat');c.innerHTML=catOpts(v=='i'?'i':'e',c.value)}
-$('#f_to').style.display=t?'':'none';$('#f_c').style.display=t||f?'none':'';$('#f_shop').style.display=t||f?'none':'';$('#f_tag').style.display=v=='e'?'':'none';$('#f_fx').style.display=f?'':'none';{const bn=$('#f_bn');if(bn){const at=(acc($('#f_acc').value)||{}).t;bn.style.display=v=='e'&&(at=='bnpl'||at=='card')?'':'none';if(bn.dataset.t!=at){bn.dataset.t=at;$('#bn_n').value=at=='bnpl'?1:0;bnFee()}if(!$('#bn_d').value)$('#bn_d').value=addMD($('#f_date').value||today(),1);bnCalc()}}
+$('#f_to').style.display=t?'':'none';$('#f_c').style.display=t||f?'none':'';$('#f_shop').style.display=t||f?'none':'';$('#f_tag').style.display=v=='e'?'':'none';$('#f_fx').style.display=f?'':'none';{const bn=$('#f_bn');if(bn){const at=(acc($('#f_acc').value)||{}).t;bn.style.display=v=='e'&&(at=='bnpl'||at=='card')?'':'none';$('#bn_pf').parentElement.style.display=at=='card'?'none':'';if(bn.dataset.t!=at){bn.dataset.t=at;$('#bn_n').value=at=='bnpl'?1:0;bnFee()}if(!$('#bn_d').value)$('#bn_d').value=addMD($('#f_date').value||today(),1);bnCalc()}}
 ['e','i','t','f'].forEach(x=>{const a=$('#ts_'+x);if(a)a.className=v==x?'on':''});$('#f_desc').placeholder=f?'Asset name (e.g. Laptop, Car)':'Description / payee';fxm()}
 // pop-ups slide out (0.28s); opening again during the slide cancels it
 const closeM=()=>{const m=$('#m');if(!m.classList.contains('show'))return;m.classList.remove('op');m.classList.add('out');clearTimeout(closeM.t);closeM.t=setTimeout(()=>{if(m.classList.contains('out'))m.className='modal'},280)};
@@ -3792,7 +3812,7 @@ navigator.geolocation.getCurrentPosition(p=>{if(!cur)return;cur.geo={lat:+p.coor
 // BNPL / card instalment: interest is % of the price each month, fee is % of the price once. Presets: SPayLater 1.5% a month (0% for 1 month), TikTok PayLater 1.5% once, others 0% (EzyPay etc). shortcut: presets from 2024-26 reports, user can change
 function bnFee(){const n=+$('#bn_n').value,nm=(acc($('#f_acc').value)||{}).name||'';$('#bn_i').value=n>1&&/shopee|spay/i.test(nm)?1.5:0;$('#bn_ip').value=1;$('#bn_f').value=n&&/tiktok/i.test(nm)?1.5:0;bnCalc()}
 function bnNum(){const a=Math.abs(parseFloat($('#f_amt').value))||0,n=+$('#bn_n').value||0,fee=+(a*(parseFloat($('#bn_f').value)||0)/100).toFixed(2),int=+(a*(parseFloat($('#bn_i').value)||0)/100/(+$('#bn_ip').value||1)*n).toFixed(2);return{a,n,fee,int,inst:n?+((a+fee+int)/n).toFixed(2):0}}
-function bnCalc(){const s=$('#bn_s');if(!s)return;const x=bnNum();s.innerHTML=x.a&&x.n?`Pay <b>${money(x.inst)}</b> a month for ${x.n} month${x.n>1?'s':''}${x.int?` · interest ${money(x.int)}`:''}${x.fee?` · fee ${money(x.fee)}`:''}${x.int||x.fee?` · total ${money(x.a+x.int+x.fee)}`:' · no interest or fee'}. Added to Recurring.`:''}
+function bnCalc(){const s=$('#bn_s');if(!s)return;const x=bnNum();s.innerHTML=x.a&&x.n?`Pay <b>${money(x.inst)}</b> a month for ${x.n} month${x.n>1?'s':''}${x.int?` · interest ${money(x.int)}`:''}${x.fee?` · fee ${money(x.fee)}`:''}${x.int||x.fee?` · total ${money(x.a+x.int+x.fee)}`:' · no interest or fee'}.${(acc($('#f_acc').value)||{}).t=='card'?' Only this monthly amount goes on your card bill each month.':' Added to Recurring.'}`:''}
 async function saveTx(id){const g=x=>$('#f_'+x).value,a=Math.abs(parseFloat(g('amt')))||0;
 if(!a)return setStatus('Enter an amount');
 if(g('type')=='f'){const life=parseFloat($('#fx_l').value)||0;if(!g('desc')||!life)return setStatus('Enter the asset name and its useful life');if(String(id).startsWith('g:'))return setStatus('Garage entries cannot become fixed assets');
@@ -3805,10 +3825,13 @@ for(const x of files){const r=await upload(x,f,safe(`${t.date}_${t.desc.slice(0,
 catch(e){return setStatus('Upload failed: '+e.message)}}
 if(t.g){if(($('#f_grule')||{}).checked&&t.gs)gRuleAdd(t.gs,t.acc);put('govr',{id:t.id,h:0,f:{date:t.date,desc:t.desc,amt:t.amt,cat:t.cat,acc:t.acc,shop:t.shop,note:t.note,att:t.att,tag:t.tag,place:t.place,geo:t.geo,ev:t.ev,wty:t.wty}});closeM();return}
 if(rem.length){try{await trash(rem)}catch(e){}}const ot=S.tx.find(x=>x.id==t.id);if(ot&&(ot.amt!=t.amt||ot.date!=t.date||ot.acc!=t.acc||(ot.to||'')!=(t.to||''))&&unrec(ot))setStatus('This transaction was reconciled — it is now un-reconciled because you changed it');const bnOn=!cur.bn&&g('type')=='e'&&['bnpl','card'].includes((acc(t.acc)||{}).t)&&$('#bn_n')&&+$('#bn_n').value>0;if(bnOn){const x=bnNum(),bp=acc(t.acc),f0=$('#bn_d').value||addMD(t.date,1),nm=(t.desc||'BNPL')+' · '+bp.name;t.bn={n:x.n,fee:x.fee,int:x.int,inst:x.inst};const rm=v=>'RM'+v.toFixed(2);t.note=(`${bp.name} ${x.n} month${x.n>1?'s':''} × ${rm(x.inst)}${x.int?' · interest '+rm(x.int):''}${x.fee?' · fee '+rm(x.fee):''}`+(t.note?' · '+t.note:''));
- const kc=(re,mk)=>(S.cats.find(k=>k.ty!='i'&&re.test(k.name))||{}).id||mk();// interest lands in an interest category so reports show it as Finance costs
- if(x.int>0)S.tx.push({id:uid(),u:now(),date:t.date,desc:nm+' interest',amt:-x.int,tr:0,acc:t.acc,to:'',cat:intCatOf(bp),shop:t.shop,note:'BNPL interest',att:[]});
- if(x.fee>0)S.tx.push({id:uid(),u:now(),date:t.date,desc:nm+' fee',amt:-x.fee,tr:0,acc:t.acc,to:'',cat:kc(/fee|charge|caj/i,feeCat),shop:t.shop,note:'BNPL fee',att:[]});
- S.rec.push({id:uid(),k:'ins',name:nm,ty:bp.t=='card'?'cc':'bn',amt:x.inst,acc:$('#bn_pf').value,to:t.acc,cat:'',shop:'',freq:'m',ev:1,start:f0,end:addMD(f0,x.n-1),n:x.n,on:true,auto:false,u:now()})}
+ const kc=(re,mk)=>(S.cats.find(k=>k.ty!='i'&&re.test(k.name))||{}).id||mk(),N=x.n,last=addMD(f0,N-1);let pa=t.acc;
+ // card instalment (EPP): the full price sits in its own plan account; each month only that month's part is billed to the card, like the bank does
+ if(bp.t=='card'){pa=uid();S.accs.push({id:pa,name:(t.desc||'Purchase')+' instalment · '+bp.name,t:'loan',i:'🧾',color:bp.color||'#8b5cf6',open:0,lim:+(x.a+x.fee+x.int).toFixed(2),pmode:'',lend:last,ipc:bp.id,u:now()});t.acc=pa}
+ // interest is booked month by month (one entry per instalment date) so each month's report shows only its share
+ if(x.int>0)for(let i=0;i<N;i++){const v=i<N-1?+(x.int/N).toFixed(2):+(x.int-(+(x.int/N).toFixed(2))*(N-1)).toFixed(2);S.tx.push({id:uid(),u:now(),date:addMD(f0,i),desc:nm+' interest ('+(i+1)+'/'+N+')',amt:-v,tr:0,acc:pa,to:'',cat:intCatOf(bp),shop:t.shop,note:'Instalment interest',att:[]})}
+ if(x.fee>0)S.tx.push({id:uid(),u:now(),date:t.date,desc:nm+' fee',amt:-x.fee,tr:0,acc:pa,to:'',cat:kc(/fee|charge|caj/i,feeCat),shop:t.shop,note:'Instalment fee',att:[]});
+ S.rec.push({id:uid(),k:'ins',name:nm,ty:bp.t=='card'?'lf':'bn',amt:x.inst,acc:bp.t=='card'?bp.id:$('#bn_pf').value,to:pa,cat:'',shop:'',freq:'m',ev:1,start:f0,end:last,n:N,on:true,auto:bp.t=='card',u:now()})}
 put('tx',t);if(!id&&RCADD&&(t.acc==RCADD.acc||t.to==RCADD.acc)&&tab=='rcn'){mInit();rcSet(t,RCADD.acc,{cl:1});if(RCADD.si!=null&&RCX.st&&RCX.st[RCADD.si]){const k='g'+uid();RCX.st[RCADD.si].m=k;RCX.mt[t.id]=k;RCX.selS=[]}save();setStatus('Added and ticked')}RCADD=null;closeM()}
 async function stDetect(f){try{const lib=await pdfLib(),L=await pdfLines(lib,new Uint8Array(await f.arrayBuffer()),()=>null),parts=cardSplit(L);return{accs:[...new Set(parts.map(p=>p.acc).filter(Boolean))],det:detectAcc(L,'')}}catch(e){return null}}
 async function upStm(){const files=[...$('#s_files').files],a=$('#s_acc').value,m=$('#s_m').value,y=$('#s_y').value;if(!files.length||!a)return setStatus('Pick an account and a file');
