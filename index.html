@@ -337,7 +337,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-07.14',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-07.15',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -359,6 +359,13 @@ accs:[['a1','Cash','#22c55e'],['a2','Bank','#4f8cff']].map(([id,name,color])=>({
 S.bills=S.bills||[];S.buds=S.buds||[];S.govr=S.govr||[];S.fixed=S.fixed||[];S.rec=S.rec||[];S.pay=S.pay||[];S.rcm=S.rcm||[];S.recs=S.recs||[];S.goals=S.goals||[];
 // PayLater plans saved before 2026-12-07.13 kept the instalment count in nt; installments count with n
 S.rec.forEach(r=>{if(r.k=='ins'&&!r.n&&r.nt>0){r.n=r.nt;r.u=now()}});
+// one-off repair (2026-12-07): the RM780 Factory Eyewear plan was booked twice on top of Maybank's own EzyPay lines. Runs once; synced like any edit
+if(!S.cfg.fx780){const T=id=>S.tx.find(x=>x.id==id),gone=(k,id)=>{if(S[k].some(x=>x.id==id)){S[k]=S[k].filter(x=>x.id!=id);S.del=S.del||{};S.del[id]=now()}};
+ gone('tx','0zsflskmxd2hgnf');gone('rec','1968ud8mxd2hgnf');gone('tx','i:1qwxcgs-1');// extra RM70.20 interest (already in the RM175.80 bank charge), extra monthly payment, copy of the 9 Nov EzyPay payment
+ const w=T('i:v8db6-1');if(w&&!w.tr)Object.assign(w,{tr:1,amt:70.85,to:'03lat0qmweq081f',cat:'',note:'EzyPay instalment 1/12 · Factory Eyewear',u:now()});// first instalment billed to the card, not a new expense
+ const f=T('i:1trjlm3-1');if(f&&!f.note.includes('2/12')){f.note='EzyPay instalment 2/12 · Factory Eyewear';f.u=now()}
+ const bc=T('i:hu90g2-1');if(bc&&bc.cat!='cint'&&S.cats.some(c=>c.id=='cint'))Object.assign(bc,{cat:'cint',note:'EzyPay interest: RM70.20 Factory Eyewear + RM105.60 other plan',u:now()});// its category was deleted, so reports missed it as interest
+ S.cfg.fx780=1;S.cfg.u=now()}
 S.cats.forEach(c=>{if(!c.ty)c.ty=(c.id=='c6'||/salary|income|bonus|interest|dividend|refund/i.test(c.name))?'i':'e'});
 if(!S.cats.some(c=>c.id=='cadj')&&!(S.del||{}).cadj)S.cats.push({id:'cadj',name:'Balance adjustment',i:'⚖️',color:'#94a3b8',ty:'e',u:0});
 S.shops=S.shops||[['s1','Shell','🐚'],['s2','Petronas','⛽'],['s3',"Lotus's",'🛒'],['s4','Shopee','🧡'],['s5','Grab','🚖'],['s6','Starbucks','☕']].map(([id,name,i])=>({id,name,i,color:'#94a3b8',u:0}));
