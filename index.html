@@ -337,7 +337,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-07.17',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-07.18',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -379,6 +379,12 @@ if(!S.cfg.fx780){const T=id=>S.tx.find(x=>x.id==id),gone=(k,id)=>{if(S[k].some(x
  // recurring payments stop at the last instalment
  [['kwzx3ebmwvenfo2','2027-09-09'],['m1asutnmwveltjl','2027-09-09']].forEach(([id,e])=>{const x=S.rec.find(y=>y.id==id);if(x&&!x.end){x.end=e;x.u=now()}});
  S.cfg.fx780=1;S.cfg.u=now()}
+// second one-off: the old plan form was used on the ACCA card line, adding a second plan, its interest and Maybank-to-card payments that never happened
+if(!S.cfg.fx780b){const gone=(k,id)=>{if(S[k].some(x=>x.id==id)){S[k]=S[k].filter(x=>x.id!=id);S.del=S.del||{};S.del[id]=now()}};
+ gone('tx','k4sfzf1mxd33o7v');['dnuwn56mxd33o7v','1968ud8mxd2hgnf'].forEach(id=>gone('rec',id));
+ S.tx.filter(t=>/^r:(dnuwn56mxd33o7v|1968ud8mxd2hgnf):/.test(t.id)).forEach(t=>gone('tx',t.id));
+ const r=S.tx.find(x=>x.id=='i:5ro6a7-1');if(r&&r.bn){delete r.bn;Object.assign(r,{tr:1,acc:'03lat0qmweq081f',to:'14go9xrmweq081f',amt:1173.95,cat:'',note:'ACCA moved to EzyPay 12 months',u:now()})}
+ S.cfg.fx780b=1;S.cfg.u=now()}
 S.cats.forEach(c=>{if(!c.ty)c.ty=(c.id=='c6'||/salary|income|bonus|interest|dividend|refund/i.test(c.name))?'i':'e'});
 if(!S.cats.some(c=>c.id=='cadj')&&!(S.del||{}).cadj)S.cats.push({id:'cadj',name:'Balance adjustment',i:'⚖️',color:'#94a3b8',ty:'e',u:0});
 S.shops=S.shops||[['s1','Shell','🐚'],['s2','Petronas','⛽'],['s3',"Lotus's",'🛒'],['s4','Shopee','🧡'],['s5','Grab','🚖'],['s6','Starbucks','☕']].map(([id,name,i])=>({id,name,i,color:'#94a3b8',u:0}));
