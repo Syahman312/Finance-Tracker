@@ -337,7 +337,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-07.12',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-07.13',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -357,6 +357,8 @@ S=S||{cfg:{name:'Ledger',cur:'RM',accent:'#4f8cff',theme:'neon',root:'Finance Tr
 cats:[['c1','Food','🍜','#f59e0b'],['c2','Transport','🚗','#3b82f6'],['c3','Bills','💡','#a855f7'],['c4','Shopping','🛍️','#ec4899'],['c5','Health','🏥','#ef4444'],['c6','Salary','💰','#22c55e'],['c7','Other','📦','#94a3b8']].map(([id,name,i,color])=>({id,name,i,color,u:0})),
 accs:[['a1','Cash','#22c55e'],['a2','Bank','#4f8cff']].map(([id,name,color])=>({id,name,color,t:id=='a1'?'cash':'bank',open:0,u:0})),tx:[],stm:[],del:{}};
 S.bills=S.bills||[];S.buds=S.buds||[];S.govr=S.govr||[];S.fixed=S.fixed||[];S.rec=S.rec||[];S.pay=S.pay||[];S.rcm=S.rcm||[];S.recs=S.recs||[];S.goals=S.goals||[];
+// PayLater plans saved before 2026-12-07.13 kept the instalment count in nt; installments count with n
+S.rec.forEach(r=>{if(r.k=='ins'&&!r.n&&r.nt>0){r.n=r.nt;r.u=now()}});
 S.cats.forEach(c=>{if(!c.ty)c.ty=(c.id=='c6'||/salary|income|bonus|interest|dividend|refund/i.test(c.name))?'i':'e'});
 if(!S.cats.some(c=>c.id=='cadj')&&!(S.del||{}).cadj)S.cats.push({id:'cadj',name:'Balance adjustment',i:'⚖️',color:'#94a3b8',ty:'e',u:0});
 S.shops=S.shops||[['s1','Shell','🐚'],['s2','Petronas','⛽'],['s3',"Lotus's",'🛒'],['s4','Shopee','🧡'],['s5','Grab','🚖'],['s6','Starbucks','☕']].map(([id,name,i])=>({id,name,i,color:'#94a3b8',u:0}));
@@ -3806,7 +3808,7 @@ if(rem.length){try{await trash(rem)}catch(e){}}const ot=S.tx.find(x=>x.id==t.id)
  const kc=(re,mk)=>(S.cats.find(k=>k.ty!='i'&&re.test(k.name))||{}).id||mk();// interest lands in an interest category so reports show it as Finance costs
  if(x.int>0)S.tx.push({id:uid(),u:now(),date:t.date,desc:nm+' interest',amt:-x.int,tr:0,acc:t.acc,to:'',cat:intCatOf(bp),shop:t.shop,note:'BNPL interest',att:[]});
  if(x.fee>0)S.tx.push({id:uid(),u:now(),date:t.date,desc:nm+' fee',amt:-x.fee,tr:0,acc:t.acc,to:'',cat:kc(/fee|charge|caj/i,feeCat),shop:t.shop,note:'BNPL fee',att:[]});
- S.rec.push({id:uid(),k:'ins',name:nm,ty:bp.t=='card'?'cc':'bn',amt:x.inst,acc:$('#bn_pf').value,to:t.acc,cat:'',shop:'',freq:'m',ev:1,start:f0,end:addMD(f0,x.n-1),n:0,nt:x.n,on:true,auto:false,u:now()})}
+ S.rec.push({id:uid(),k:'ins',name:nm,ty:bp.t=='card'?'cc':'bn',amt:x.inst,acc:$('#bn_pf').value,to:t.acc,cat:'',shop:'',freq:'m',ev:1,start:f0,end:addMD(f0,x.n-1),n:x.n,on:true,auto:false,u:now()})}
 put('tx',t);if(!id&&RCADD&&(t.acc==RCADD.acc||t.to==RCADD.acc)&&tab=='rcn'){mInit();rcSet(t,RCADD.acc,{cl:1});if(RCADD.si!=null&&RCX.st&&RCX.st[RCADD.si]){const k='g'+uid();RCX.st[RCADD.si].m=k;RCX.mt[t.id]=k;RCX.selS=[]}save();setStatus('Added and ticked')}RCADD=null;closeM()}
 async function stDetect(f){try{const lib=await pdfLib(),L=await pdfLines(lib,new Uint8Array(await f.arrayBuffer()),()=>null),parts=cardSplit(L);return{accs:[...new Set(parts.map(p=>p.acc).filter(Boolean))],det:detectAcc(L,'')}}catch(e){return null}}
 async function upStm(){const files=[...$('#s_files').files],a=$('#s_acc').value,m=$('#s_m').value,y=$('#s_y').value;if(!files.length||!a)return setStatus('Pick an account and a file');
