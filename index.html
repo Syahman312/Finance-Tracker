@@ -337,7 +337,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-07.18',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-07.19',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -385,6 +385,11 @@ if(!S.cfg.fx780b){const gone=(k,id)=>{if(S[k].some(x=>x.id==id)){S[k]=S[k].filte
  S.tx.filter(t=>/^r:(dnuwn56mxd33o7v|1968ud8mxd2hgnf):/.test(t.id)).forEach(t=>gone('tx',t.id));
  const r=S.tx.find(x=>x.id=='i:5ro6a7-1');if(r&&r.bn){delete r.bn;Object.assign(r,{tr:1,acc:'03lat0qmweq081f',to:'14go9xrmweq081f',amt:1173.95,cat:'',note:'ACCA moved to EzyPay 12 months',u:now()})}
  S.cfg.fx780b=1;S.cfg.u=now()}
+// third one-off: the two EzyPay plans move from Repeating to Installments, 12 from 9 Oct, the two already paid linked so they count and are not due again
+if(!S.cfg.fx780c){[['kwzx3ebmwvenfo2',['i:v8db6-1','i:1trjlm3-1']],['m1asutnmwveltjl',['i:12z5s3a-1','i:25ltsn-1']]].forEach(([id,paid])=>{const r=S.rec.find(x=>x.id==id);if(!r||r.k=='ins')return;
+ Object.assign(r,{k:'ins',ty:'bn',n:12,nt:0,freq:'m',ev:1,start:'2026-10-09',end:'2027-09-09',u:now()});S.del=S.del||{};['2026-10-09','2026-11-09'].forEach(d=>S.del['r:'+id+':'+d]=now());
+ paid.forEach(t=>{const x=S.tx.find(y=>y.id==t);if(x&&!x.rc){x.rc=id;x.u=now()}})});
+ S.cfg.fx780c=1;S.cfg.u=now()}
 S.cats.forEach(c=>{if(!c.ty)c.ty=(c.id=='c6'||/salary|income|bonus|interest|dividend|refund/i.test(c.name))?'i':'e'});
 if(!S.cats.some(c=>c.id=='cadj')&&!(S.del||{}).cadj)S.cats.push({id:'cadj',name:'Balance adjustment',i:'⚖️',color:'#94a3b8',ty:'e',u:0});
 S.shops=S.shops||[['s1','Shell','🐚'],['s2','Petronas','⛽'],['s3',"Lotus's",'🛒'],['s4','Shopee','🧡'],['s5','Grab','🚖'],['s6','Starbucks','☕']].map(([id,name,i])=>({id,name,i,color:'#94a3b8',u:0}));
