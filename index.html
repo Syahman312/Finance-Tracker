@@ -337,7 +337,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-07.20',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-07.21',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -1045,13 +1045,13 @@ if(flat){const TI=P*rate*n/12,inst=+L.inst||(P+TI)/n,k0=Math.min(n,gDueBy(d0,asO
 const r=rate/12,inst=+L.inst||gPmt(P,r,n),pre=L.pre||{};let bal=P,i=0,paidN=0,balNow=P;
 while(bal>0.005&&i<n+600){const d=gAddM(d0,i),iv=bal*r,pay=Math.min(inst,bal+iv);bal=bal+iv-pay;Object.entries(pre).forEach(([pd,a])=>{if(pd>gAddM(d0,i-1)&&pd<=d)bal=Math.max(0,bal-(+a||0))});i++;if(d<=asOf){paidN=i;balNow=bal}}
 return{flat,inst,paidN,leftN:Math.max(0,i-paidN),bal:balNow,eir:rate*100,end:gAddM(d0,i-1),d0}}
-// Garage loans with their figures; 'acc' is the Ledger account you linked, if any
+// Garage loans with their figures; 'acc' is the Ledger account you linked, or the one the Garage car names (finLoan). '' in gln = unlinked on purpose
 const gLink=()=>S.cfg.gln||{};
 function gLoans(){const G=gItems(),cars={};G.filter(i=>i.kind=='car').forEach(c=>cars[c.id]=c);
-return G.filter(i=>i.kind=='loan').map(L=>{const c=gLoanCalc(L);if(!c)return null;const car=cars[L.carId]||{};const a=S.accs.find(x=>x.id==gLink()[L.id]);return{L,c,car,acc:a||null,name:L.name||((car.name||'Car')+' loan')}}).filter(x=>x&&x.c.leftN>0)}
+return G.filter(i=>i.kind=='loan').map(L=>{const c=gLoanCalc(L);if(!c)return null;const car=cars[L.carId]||{};const fl=String(car.finLoan||'').trim().toLowerCase(),a=S.accs.find(x=>x.id==gLink()[L.id])||(fl&&gLink()[L.id]!==''&&S.accs.find(x=>isL(x)&&(x.name||'').trim().toLowerCase()==fl));return{L,c,car,acc:a||null,name:L.name||((car.name||'Car')+' loan')}}).filter(x=>x&&x.c.leftN>0)}
 // the ones Ledger should count by themselves (not linked to an account, so never counted twice)
 const gLoose=()=>gLoans().filter(x=>!x.acc);
-function gLinkSet(lid,aid){if(RO())return;const m={...gLink()};if(aid)m[lid]=aid;else delete m[lid];cfg('gln',m)}
+function gLinkSet(lid,aid){if(RO())return;const m={...gLink()};m[lid]=aid||'';cfg('gln',m)}
 function gLinkNew(lid){if(RO())return;const x=gLoans().find(y=>y.L.id==lid);if(!x)return;const id=uid();
 S.accs.push({id,name:x.name,t:'loan',color:'#f59e0b',open:+x.c.bal.toFixed(2),pmode:'fixed',pay:+x.c.inst.toFixed(2),due:+(x.L.date||today()).slice(8),lend:x.c.end,u:now()});
 const m={...gLink(),[lid]:id};S.cfg.gln=m;S.cfg.u=now();save();setStatus('Created the loan account "'+x.name+'" and linked it')}
