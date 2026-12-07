@@ -337,7 +337,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-07.16',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-07.17',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -369,14 +369,15 @@ if(!S.cfg.fx780){const T=id=>S.tx.find(x=>x.id==id),gone=(k,id)=>{if(S[k].some(x
  gone('tx','i:hu90g2-1');
  const fee=(p,nm,a,ds)=>ds.forEach((d,i)=>{if(!S.tx.some(x=>x.id==p+i))S.tx.push({id:p+i,date:d,acc:E,amt:-a,cat:ic,desc:nm+' interest ('+(i+1)+'/12)',note:'EzyPay MGMT FEE',u:now()})});
  fee('fx780e','Factory Eyewear',5.85,['2026-10-23',...[...Array(11)].map((_,i)=>d9(i))]);
- fee('fx780a','ACCA',8.80,['2026-10-10','2026-10-23',...[...Array(10)].map((_,i)=>d9(i))]);
+ fee('fx780a','ACCA',8.80,['2026-10-23',...[...Array(11)].map((_,i)=>d9(i))]);
  // ACCA plan was also booked twice: card refund as income + a second expense on EzyPay
  gone('tx','i:13hv4nq-1');
+ const p0=T('i:rdumif-1');if(p0&&!p0.bn)Object.assign(p0,{bn:{n:12,fee:0,int:105.6,inst:106.63},note:'Maybank MBB AL-IKHWAN 12 months × RM106.63 · interest RM105.60 · '+p0.note,u:now()});// same as the RM780 plan
  const r=T('i:5ro6a7-1');if(r&&!r.tr)Object.assign(r,{tr:1,acc:E,to:K,amt:1173.95,cat:'',note:'ACCA moved to EzyPay 12 months',u:now()});
- const a2=T('i:12z5s3a-1');if(a2&&!a2.tr)Object.assign(a2,{tr:1,amt:106.63,to:E,cat:'',note:'EzyPay instalment 2/12 · ACCA',u:now()});
- const a3=T('i:25ltsn-1');if(a3&&!a3.note.includes('3/12')){a3.note='EzyPay instalment 3/12 · ACCA';a3.u=now()}
+ const a2=T('i:12z5s3a-1');if(a2&&!a2.tr)Object.assign(a2,{tr:1,amt:106.63,to:E,cat:'',note:'EzyPay instalment 1/12 · ACCA',u:now()});
+ const a3=T('i:25ltsn-1');if(a3&&!a3.note.includes('2/12')){a3.note='EzyPay instalment 2/12 · ACCA';a3.u=now()}
  // recurring payments stop at the last instalment
- [['kwzx3ebmwvenfo2','2027-09-09'],['m1asutnmwveltjl','2027-08-09']].forEach(([id,e])=>{const x=S.rec.find(y=>y.id==id);if(x&&!x.end){x.end=e;x.u=now()}});
+ [['kwzx3ebmwvenfo2','2027-09-09'],['m1asutnmwveltjl','2027-09-09']].forEach(([id,e])=>{const x=S.rec.find(y=>y.id==id);if(x&&!x.end){x.end=e;x.u=now()}});
  S.cfg.fx780=1;S.cfg.u=now()}
 S.cats.forEach(c=>{if(!c.ty)c.ty=(c.id=='c6'||/salary|income|bonus|interest|dividend|refund/i.test(c.name))?'i':'e'});
 if(!S.cats.some(c=>c.id=='cadj')&&!(S.del||{}).cadj)S.cats.push({id:'cadj',name:'Balance adjustment',i:'⚖️',color:'#94a3b8',ty:'e',u:0});
