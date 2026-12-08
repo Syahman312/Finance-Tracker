@@ -337,7 +337,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-07.22',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-08.3',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -390,6 +390,13 @@ if(!S.cfg.fx780c){[['kwzx3ebmwvenfo2',['i:v8db6-1','i:1trjlm3-1']],['m1asutnmwve
  Object.assign(r,{k:'ins',ty:'bn',n:12,nt:0,freq:'m',ev:1,start:'2026-10-09',end:'2027-09-09',u:now()});S.del=S.del||{};['2026-10-09','2026-11-09'].forEach(d=>S.del['r:'+id+':'+d]=now());
  paid.forEach(t=>{const x=S.tx.find(y=>y.id==t);if(x&&!x.rc){x.rc=id;x.u=now()}})});
  S.cfg.fx780c=1;S.cfg.u=now()}
+// Celcom iPhone plan: 36 x RM176 from Oct 2026 (Oct and Nov were paid before the plan was set up); Celcom internet item had gone missing
+if(!S.cfg.fxcel){const P='sf7dgjdmwfb4trq',r=S.rec.find(x=>x.id==P);if(r){Object.assign(r,{start:'2026-10-01',n:36,end:'',u:now()});['2026-10-01','2026-11-01'].forEach(d=>{if(!S.tx.some(x=>x.id=='r:'+P+':'+d))S.del['r:'+P+':'+d]=now()});['i:j5j993-1','i:36skc5-1'].forEach(id=>{const t=S.tx.find(x=>x.id==id);if(t){t.rc=P;t.u=now()}})}
+const C='swviwmimwfb9rq1';if(!S.rec.some(x=>x.id==C)){delete S.del[C];S.rec.push({id:C,k:'sub',name:'Postpaid Celcom',ty:'e',amt:106,acc:'14go9xrmweq081f',cat:'yju7004mwepsk03',freq:'m',ev:1,start:'2026-12-01',end:'',n:0,auto:true,on:true,u:now(),nt:0,to:''})}
+S.cfg.fxcel=1;S.cfg.u=now()}
+// Netflix, iCloud and ASTRO had gone missing from Recurring; same ids so their past payments stay linked
+if(!S.cfg.fxsub){[['eksxu4tmwfb3pyz','Netflix',84.8,'3og3z3gmweq081f','ajnq0ramweq02i7','2026-11-14'],['u13ob88mwfb5qp7','Icloud',11.9,'3og3z3gmweq081f','yk1s3cmmweq081k','2026-12-04'],['dybyux9mwfb81k4','ASTRO',159,'umk7qmumwepsk02','4bnbxpymwepzm9t','2026-11-25']].forEach(([id,name,amt,acc,cat,start])=>{if(S.rec.some(x=>x.id==id))return;delete S.del[id];S.rec.push({id,k:'sub',name,ty:'e',amt,acc,cat,freq:'m',ev:1,start,end:'',n:0,auto:true,on:true,u:now(),nt:0,to:''})});
+S.cfg.fxsub=1;S.cfg.u=now()}
 S.cats.forEach(c=>{if(!c.ty)c.ty=(c.id=='c6'||/salary|income|bonus|interest|dividend|refund/i.test(c.name))?'i':'e'});
 if(!S.cats.some(c=>c.id=='cadj')&&!(S.del||{}).cadj)S.cats.push({id:'cadj',name:'Balance adjustment',i:'⚖️',color:'#94a3b8',ty:'e',u:0});
 S.shops=S.shops||[['s1','Shell','🐚'],['s2','Petronas','⛽'],['s3',"Lotus's",'🛒'],['s4','Shopee','🧡'],['s5','Grab','🚖'],['s6','Starbucks','☕']].map(([id,name,i])=>({id,name,i,color:'#94a3b8',u:0}));
@@ -814,7 +821,13 @@ if(!id)return rej(new Error('Add your Google Client ID in Settings'));if(!window
 google.accounts.oauth2.initTokenClient({client_id:id,scope:'openid email https://www.googleapis.com/auth/drive.file',
 callback:r=>{if(r.error)return rej(new Error(r.error));tok=r.access_token;tokExp=now()+r.expires_in*1000-60000;LS.setItem(ON,'1');res()},
 error_callback:e=>rej(new Error(e.type||'auth failed'))}).requestAccessToken({prompt:''})})}
-async function api(url,o={}){if(!tok||now()>tokExp)await auth();
+// signed in to the script: Drive goes through it, so no Google token (which lasts 1 hour) is needed
+let NODRV=0;const b64u8=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)};
+async function drvVia(su,url,o){let b=null,ct='',bin=0;if(o.body!=null){if(typeof o.body=='string'){b=o.body;ct=(o.headers||{})['Content-Type']||'application/json'}else{const q=new Request(url,{method:'POST',body:o.body});ct=q.headers.get('content-type')||'';b=b64u8(new Uint8Array(await q.arrayBuffer()));bin=1}}
+const j=await post(su,{action:'drive',u:url,m:o.method||'GET',ct,b,bin}),by=Uint8Array.from(atob(j.b||''),c=>c.charCodeAt(0));
+if(j.st<200||j.st>=300)throw new Error(j.st+' '+new TextDecoder().decode(by).slice(0,120));return new Response([204,205,304].includes(j.st)?null:by,{status:j.st,headers:{'Content-Type':j.ct||''}})}
+async function api(url,o={}){const su=LS.getItem(SU);if(su&&LS.getItem(SSN)&&!NODRV){try{return await drvVia(su,url,o)}catch(e){if(!/Unknown request: drive/i.test(e.message))throw e;NODRV=1}}
+if(!tok||now()>tokExp)await auth();
 const r=await fetch(url,{...o,headers:{Authorization:'Bearer '+tok,...(o.headers||{})}});if(!r.ok)throw new Error(r.status+' '+(await r.text()).slice(0,120));return r}
 const D='https://www.googleapis.com/drive/v3/files';
 async function find(name,parent,mime){const qs=`name='${name.replace(/\\/g,'\\\\').replace(/'/g,"\\'")}' and trashed=false`+(parent?` and '${parent}' in parents`:'')+(mime?` and mimeType='${mime}'`:'');
@@ -849,7 +862,7 @@ function shopId(){const n=($('#f_shop').value||'').trim();if(!n)return'';let h=S
 if(!h){h={id:uid(),name:n,i:'🏷️',color:'#94a3b8',u:now()};S.shops.push(h)}return h.id}
 const SU='ledger.sheet',SK='ledger.key',SSN='ledger.sess';
 /* ===== SYNC ===== */
-let LASTERR='';const SCRIPT_V='2026-12-06.1';let oldScript=false;
+let LASTERR='';const SCRIPT_V='2026-12-08.1';let oldScript=false;
 async function post(u,body){const ss_=LS.getItem(SSN);if(ss_&&u==LS.getItem(SU))body={...body,sess:ss_};let r;try{r=await fetch(u,{method:'POST',body:JSON.stringify(body)})}catch(e){throw new Error('No connection to the script. Check the internet and that the Web App URL is right.')}
 const t=await r.text();
 if(/^\s*</.test(t)){if(/accounts\.google\.com|Sign in/i.test(t))throw new Error('The script asked for a Google sign-in. Redeploy it with "Who has access: Anyone".');
