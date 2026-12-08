@@ -337,7 +337,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-08.7',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-08.8',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -397,6 +397,9 @@ S.cfg.fxcel=1;S.cfg.u=now()}
 // Netflix, iCloud and ASTRO had gone missing from Recurring; same ids so their past payments stay linked
 if(!S.cfg.fxsub){[['eksxu4tmwfb3pyz','Netflix',84.8,'3og3z3gmweq081f','ajnq0ramweq02i7','2026-11-14'],['u13ob88mwfb5qp7','Icloud',11.9,'3og3z3gmweq081f','yk1s3cmmweq081k','2026-12-04'],['dybyux9mwfb81k4','ASTRO',159,'umk7qmumwepsk02','4bnbxpymwepzm9t','2026-11-25']].forEach(([id,name,amt,acc,cat,start])=>{if(S.rec.some(x=>x.id==id))return;delete S.del[id];S.rec.push({id,k:'sub',name,ty:'e',amt,acc,cat,freq:'m',ev:1,start,end:'',n:0,auto:true,on:true,u:now(),nt:0,to:''})});
 S.cfg.fxsub=1;S.cfg.u=now()}
+// restore accounts whose record vanished but whose transactions remain (never ones deleted on purpose)
+{const A=new Set(S.accs.map(a=>a.id)),M={};S.tx.forEach(t=>[t.acc,t.to].forEach(id=>{if(id&&!A.has(id)&&!S.del[id])(M[id]=M[id]||[]).push(t)}));
+Object.entries(M).forEach(([id,T])=>{let n=id=='a1'?'Cash':'';T.some(t=>{const m=/^Transfer: (.+?) → (.+)$/.exec(t.desc||'');if(m)n=n||(t.acc==id?m[1]:m[2]);return n});S.accs.push({id,name:n||'Restored account',t:id=='a1'?'cash':'bank',color:id=='a1'?'#22c55e':'#4f8cff',open:0,u:now()});S.cfg.u=now()})}
 // iPhone RM176 charges pay down the Celcom Phone Plan account: card -> plan transfers (card balance unchanged), and future ones post the same way
 if(!S.cfg.fxcel2){const K='14go9xrmweq081f',P='sf7dgjdmwfb4trq',c=S.accs.find(a=>/^celcom phone plan$/i.test((a.name||'').trim()));if(c){
 S.tx.filter(t=>t.rc==P&&!t.tr&&t.acc==K).forEach(t=>Object.assign(t,{tr:1,to:c.id,amt:Math.abs(t.amt),cat:'',u:now()}));
