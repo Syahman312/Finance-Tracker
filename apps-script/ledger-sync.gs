@@ -5,7 +5,7 @@ const CLIENT_ID = '';   // turns on Sign in with Google: paste your Google Clien
 // role: owner (everything), edit (add and change records), view (read only). active FALSE locks that person out at once.
 
 const GARAGE_ID = '';   // paste the ID of Garage's Google Sheet (in its URL, between /d/ and /edit)
-const VERSION = '2026-12-06.1';   // do not edit — lets the app check this script is up to date
+const VERSION = '2026-12-08.1';   // do not edit — lets the app check this script is up to date
 const KEEP_BACKUPS = 60;   // how many daily backups to keep in the "Ledger backups" Drive folder
 
 const VIEW_KEY = '';   // optional: a second, read-only key you can share so someone can monitor your ledger
@@ -67,6 +67,7 @@ function doPost(e) {
       const f = DriveApp.getFileById(req.fid);
       return out({ mime: f.getMimeType(), data: Utilities.base64Encode(f.getBlob().getBytes()) });
     }
+    if (req.action === 'drive') return out(drive(req));   // upload / move / rename for the app, so it never needs Google's 1-hour Drive key
     if (req.action && req.action !== 'sync') return out({ error: 'Unknown request: ' + req.action });
     if (!req.data || typeof req.data !== 'object' || !req.data.cfg) return out({ error: 'No ledger data was sent' });
     const P = PropertiesService.getScriptProperties(), rev = +(P.getProperty('rev') || 0);
@@ -130,6 +131,33 @@ function who(req, keyOn) {
     return m;
   }
   return keyOn && req.key === KEY ? { email: '', name: 'Secret key', role: 'owner' } : null;
+}
+
+// Drive work for the app, inside the ledger's own folder only (req.root, e.g. "Finance Tracker" in My Drive)
+function drive(req) {
+  const root = String(req.root || '').trim();
+  if (!root) return { error: 'No Drive folder name was sent' };
+  const dir = p => {
+    if (!Array.isArray(p) || p[0] !== root) throw new Error('Files can only go inside the ' + root + ' folder');
+    let f = DriveApp.getRootFolder();
+    p.forEach(n => { n = String(n); const it = f.getFoldersByName(n); f = it.hasNext() ? it.next() : f.createFolder(n); });
+    return f;
+  };
+  const top = DriveApp.getRootFolder().getFoldersByName(root), topId = top.hasNext() ? top.next().getId() : '';
+  const inside = f => { let q = [f], seen = 0; while (q.length && seen++ < 40) { const ps = q.shift().getParents(); while (ps.hasNext()) { const x = ps.next(); if (x.getId() === topId) return true; q.push(x); } } return false; };
+  if (req.op === 'up') {
+    const f = dir(req.path).createFile(Utilities.newBlob(Utilities.base64Decode(req.data || ''), req.mime || 'application/octet-stream', String(req.name || 'file')));
+    return { id: f.getId(), webViewLink: f.getUrl() };
+  }
+  if (req.op === 'mv') {
+    if (!/^[\w-]{20,}$/.test(req.fid || '')) return { error: 'Bad file id' };
+    const f = DriveApp.getFileById(req.fid);
+    if (!topId || !inside(f)) return { error: 'That file is not in the ' + root + ' folder' };
+    if (req.path) f.moveTo(dir(req.path));
+    if (req.name) f.setName(String(req.name));
+    return { ok: true };
+  }
+  return { error: 'Unknown Drive request' };
 }
 
 const out = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
