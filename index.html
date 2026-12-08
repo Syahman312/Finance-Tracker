@@ -821,17 +821,8 @@ async function find(name,parent,mime){const qs=`name='${name.replace(/\\/g,'\\\\
 return((await(await api(D+'?fields=files(id)&q='+encodeURIComponent(qs))).json()).files[0]||{}).id}
 async function folder(name,parent){let id=await find(name,parent,FM);if(id)return id;
 return(await(await api(D+'?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,mimeType:FM,...(parent?{parents:[parent]}:{})})})).json()).id}
-/* With the Apps Script link, Drive work goes through your script: it runs as you, so no Google pop-up every hour.
-   Old scripts answer "Unknown request"; then this device falls back to the Drive key. */
-let NOSD=0;const viaS=()=>!NOSD&&!!LS.getItem(SU)&&!!(LS.getItem(SSN)||LS.getItem(SK));
-async function drv(b){try{return await post(LS.getItem(SU),{key:LS.getItem(SK)||'',action:'drive',root:S.cfg.root,...b})}catch(e){if(/Unknown request/i.test(e.message)){NOSD=1;return null}throw e}}
-const b64=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=()=>rej(r.error);r.readAsDataURL(f)});
-async function dMv(f,p,name){if(viaS()&&await drv({op:'mv',fid:f,path:p,name}))return;const H={'Content-Type':'application/json'};
-if(p){const ps=((await(await api(`${D}/${f}?fields=parents`)).json()).parents||[]).join(','),d=await path(...p);await api(`${D}/${f}?addParents=${d}${ps?'&removeParents='+ps:''}&fields=id`,{method:'PATCH',headers:H,body:JSON.stringify(name?{name}:{})})}
-else await api(`${D}/${f}`,{method:'PATCH',headers:H,body:JSON.stringify({name})})}
-async function path(...p){if(viaS())return{p};let id=null;for(const n of p)id=await folder(n,id);return id}
-async function upload(file,parent,name,existing){if(file&&file.type&&file.type.startsWith('image/')){const f2=await shrinkImg(file);if(f2!==file){name=String(name).replace(/\.(png|jpe?g|webp)$/i,'')+'.jpg';file=f2}}if(parent&&parent.p){const r=await drv({op:'up',path:parent.p,name,mime:file.type||'',data:await b64(file)});if(r)return r;parent=await path(...parent.p)}
-const fd=new FormData();
+async function path(...p){let id=null;for(const n of p)id=await folder(n,id);return id}
+async function upload(file,parent,name,existing){if(file&&file.type&&file.type.startsWith('image/')){const f2=await shrinkImg(file);if(f2!==file){name=String(name).replace(/\.(png|jpe?g|webp)$/i,'')+'.jpg';file=f2}}const fd=new FormData();
 fd.append('metadata',new Blob([JSON.stringify({name,...(existing?{}:{parents:[parent]})})],{type:'application/json'}));fd.append('file',file);
 return(await api(`https://www.googleapis.com/upload/drive/v3/files${existing?'/'+existing:''}?uploadType=multipart&fields=id,webViewLink`,{method:existing?'PATCH':'POST',body:fd})).json()}
 async function blobOf(id){const u=LS.getItem(SU);
@@ -858,7 +849,7 @@ function shopId(){const n=($('#f_shop').value||'').trim();if(!n)return'';let h=S
 if(!h){h={id:uid(),name:n,i:'🏷️',color:'#94a3b8',u:now()};S.shops.push(h)}return h.id}
 const SU='ledger.sheet',SK='ledger.key',SSN='ledger.sess';
 /* ===== SYNC ===== */
-let LASTERR='';const SCRIPT_V='2026-12-08.1';let oldScript=false;
+let LASTERR='';const SCRIPT_V='2026-12-06.1';let oldScript=false;
 async function post(u,body){const ss_=LS.getItem(SSN);if(ss_&&u==LS.getItem(SU))body={...body,sess:ss_};let r;try{r=await fetch(u,{method:'POST',body:JSON.stringify(body)})}catch(e){throw new Error('No connection to the script. Check the internet and that the Web App URL is right.')}
 const t=await r.text();
 if(/^\s*</.test(t)){if(/accounts\.google\.com|Sign in/i.test(t))throw new Error('The script asked for a Google sign-in. Redeploy it with "Who has access: Anyone".');
@@ -1906,7 +1897,10 @@ $('#m').innerHTML=`<div><h3>Edit statement</h3><small>Name</small><input id="e_n
 <small>If the account or year changes, the file is also moved to the right folder in Google Drive.</small><button onclick="saveStm('${id}')">Save</button><button class="s" onclick="closeM()">Cancel</button></div>`;$('#m').className='modal show'}
 async function saveStm(id){const x=S.stm.find(y=>y.id==id),a=$('#e_a').value,mo=$('#e_m').value,y=$('#e_y').value,n=$('#e_n').value.trim()||x.name,
 mv=a!=x.acc||y!=stM(x).slice(0,4),rn=n!=x.name,H={'Content-Type':'application/json'};
-try{if((LS.getItem(ON)||viaS())&&(mv||rn)){const f=fid(x);await dMv(f,mv?[S.cfg.root,'Statements',safe(acc(a).name),y]:null,rn||!mv?n:'')}}
+try{if(LS.getItem(ON)&&(mv||rn)){const f=fid(x);
+if(mv){const ps=((await(await api(`${D}/${f}?fields=parents`)).json()).parents||[]).join(','),d=await path(S.cfg.root,'Statements',safe(acc(a).name),y);
+await api(`${D}/${f}?addParents=${d}${ps?'&removeParents='+ps:''}&fields=id`,{method:'PATCH',headers:H,body:JSON.stringify(rn?{name:n}:{})})}
+else await api(`${D}/${f}`,{method:'PATCH',headers:H,body:JSON.stringify({name:n})})}}
 catch(e){setStatus('Updated in the app only — Drive: '+String(e.message).slice(0,40))}
 put('stm',{...x,acc:a,month:y+'-'+mo,name:n,from:'',to:''});closeM()}
 /* ===== REPORTS ===== */
@@ -3023,9 +3017,11 @@ catch(e){const m=String(e.message||e),why=/Client ID/i.test(m)?'Google Drive is 
 if(!confirm(why+'\n\nSave the payslip without the file? You can attach it later.'))return setStatus('Payslip not saved');setStatus(why.slice(0,70))}}
 const rem=PE.rem||[],q={...PE,id:PE.id||uid(),rev:(PE.rev||0)+1};delete q.rem;delete q.so;if(!pg(q)&&!(q.att||[]).length)return setStatus('Enter the basic salary or attach a payslip');
 const prevQ=S.pay.find(x=>x.id==q.id),mvY=!!prevQ&&prevQ.date.slice(0,4)!=q.date.slice(0,4);let rnFail=0;
-if((q.att||[]).length&&(LS.getItem(ON)||viaS())){const n=q.att.length;
+if((q.att||[]).length&&LS.getItem(ON)){const n=q.att.length,H={'Content-Type':'application/json'};let dF=null;
 for(let i=0;i<n;i++){const a=q.att[i],nm=safe(payName(q,i,n,extOf(a.name)));if(a.name==nm&&!mvY)continue;
-try{await dMv(a.id,mvY?[S.cfg.root,'Payslips',q.date.slice(0,4)]:null,nm);q.att[i]={...a,name:nm}}catch(e){rnFail++}}}
+try{if(mvY){dF=dF||await path(S.cfg.root,'Payslips',q.date.slice(0,4));const ps=((await(await api(`${D}/${a.id}?fields=parents`)).json()).parents||[]).join(',');
+await api(`${D}/${a.id}?addParents=${dF}${ps?'&removeParents='+ps:''}&fields=id`,{method:'PATCH',headers:H,body:JSON.stringify({name:nm})})}
+else await api(`${D}/${a.id}`,{method:'PATCH',headers:H,body:JSON.stringify({name:nm})});q.att[i]={...a,name:nm}}catch(e){rnFail++}}}
 const old={},role=t=>String(t.id).split(':').pop();S.tx.filter(t=>t.pay==q.id).forEach(t=>{old[role(t)]=t;S.del[t.id]=now()});S.tx=S.tx.filter(t=>t.pay!=q.id);
 if(q.rec!==false&&pg(q)>0)payTx(q).forEach(t=>{const o=old[role(t)];if(o){if(o.note&&!/^(Payslip deduction|From payslip|Basic )/.test(o.note))t.note=o.note;if(o.shop)t.shop=o.shop;if(o.tag)t.tag=o.tag;const ex=(o.att||[]).filter(a=>!(t.att||[]).some(b=>b.id==a.id));if(ex.length)t.att=[...(t.att||[]),...ex]}S.tx.push(t)});
 if(rem.length){try{await trash(rem)}catch(e){}}PFILES=[];put('pay',q);closeM();if(rnFail)setStatus('Saved, but '+rnFail+' file(s) could not be renamed in Drive — reconnect Google Drive and save again');else if(files.length&&(q.att||[]).length)setStatus('Payslip saved to Google Drive › '+S.cfg.root+' › Payslips › '+q.date.slice(0,4))}
