@@ -58,7 +58,7 @@ main.anim .tn{animation:fu .4s ease both}main.anim .tn:nth-child(2){animation-de
 .pc1,.pc3{font-size:10px;fill:var(--mut)}.pc2{font-size:15px;font-weight:700;fill:var(--fg)}.pact{min-height:4px;text-align:center}
 main.anim .chw .bar{transform-box:fill-box;transform-origin:50% 100%;animation:chg .55s cubic-bezier(.2,.8,.2,1) both}@keyframes chg{from{transform:scaleY(0)}}
 main.anim .chw .ln{stroke-dasharray:1;stroke-dashoffset:1;animation:chl .9s ease-out forwards}@keyframes chl{to{stroke-dashoffset:0}}main.anim .chw .ar,main.anim .chw .pt,main.anim .chw .vl{animation:chf .9s ease-out both}@keyframes chf{from{opacity:0}}
-main.anim .pie .sl{animation:chf .6s ease-out both}
+main.anim .pie .sl{animation:pis .75s cubic-bezier(.2,.8,.2,1) both}@keyframes pis{from{stroke-dasharray:0 var(--c)}}main.anim .ring .rg{animation:rgs .9s cubic-bezier(.2,.8,.2,1) both}@keyframes rgs{from{stroke-dashoffset:var(--o)}}
 main.swl{animation:swl .3s cubic-bezier(.2,.8,.2,1) both}main.swr{animation:swr .3s cubic-bezier(.2,.8,.2,1) both}
 @keyframes swl{from{transform:translateX(48px);opacity:.4}}@keyframes swr{from{transform:translateX(-48px);opacity:.4}}
 .chw:not(.spk):not(.pie){max-width:680px;margin-left:auto;margin-right:auto}
@@ -136,7 +136,7 @@ main.anim .pb>i{animation:pbg .8s cubic-bezier(.2,.8,.2,1) both}@keyframes pbg{f
 main.anim .stk .sb i{transform-origin:left;animation:sbg .6s cubic-bezier(.2,.8,.2,1) both}@keyframes sbg{from{transform:scaleX(0)}}
 .stk.sel .sb i{opacity:.3}.stk.sel .sb i.on{opacity:1}.stk .sd{font-size:12.5px;min-height:0}.stk.sel .sd{min-height:34px;margin:4px 0 6px}.stk .sd small{color:var(--mut)}
 .stk .li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 6px;border-radius:8px;font-size:12px;cursor:pointer;transition:opacity .2s,background .2s}.stk .li i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:7px}.stk .li small{color:var(--mut)}.stk.sel .li{opacity:.45}.stk.sel .li.on{opacity:1;background:#8882}
-@media (prefers-reduced-motion:reduce){main.swl,main.swr{animation:none}main.anim .pb>i,main.anim .stk .sb i,main.anim .chw *{animation:none!important}main.anim .hmap .d,main.anim .sk .rb{animation:none!important}}
+@media (prefers-reduced-motion:reduce){main.swl,main.swr{animation:none}main.anim .pb>i,main.anim .stk .sb i,main.anim .chw *,main.anim .ring .rg{animation:none!important}main.anim .hmap .d,main.anim .sk .rb{animation:none!important}}
 .hdr{display:flex;align-items:center;gap:6px;min-width:0}.hdr .pill{max-width:50vw}
 .gear{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--mut);cursor:pointer;flex-shrink:0;transition:color .2s,background .2s,transform .3s}.gear:hover,.gear.on{color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent)}.gear:active{transform:rotate(60deg)}
 /* ===== BASE LAYOUT ===== */
@@ -339,7 +339,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-11.4',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-11.5',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -672,7 +672,7 @@ ${n>1?`<path class="ar" d="${d}L${last[0]},${base}L${p[0][0]},${base}Z" fill="ur
 // donut: it=[{n (already escaped),v,c,id}]. o: lbl=centre label, open=id=>js to list that slice's records
 function pieSvg(it,o){o=o||{};const t=it.reduce((s,x)=>s+x.v,0);if(!t)return'<small>No data</small>';const id='ch'+(++CHN),R=60,C=2*Math.PI*R,gap=it.length>1?2.5:0;let off=0;
 CH[id]={k:'pie',it,t,o};const pc=v=>Math.round(v/t*1000)/10;
-const sl=it.map((x,i)=>{const L=x.v/t*C,dl=Math.max(.5,L-gap),e=`<circle class="sl" data-i="${i}" cx="80" cy="80" r="${R}" fill="none" stroke="${x.c}" stroke-width="20" stroke-dasharray="${dl} ${C-dl}" stroke-dashoffset="${-off}" transform="rotate(-90 80 80)" onpointerenter="pieSel('${id}',${i})" onclick="pieSel('${id}',${i})"/>`;off+=L;return e}).join('');
+const sl=it.map((x,i)=>{const L=x.v/t*C,dl=Math.max(.5,L-gap),e=`<circle class="sl" data-i="${i}" cx="80" cy="80" r="${R}" fill="none" stroke="${x.c}" stroke-width="20" stroke-dasharray="${dl} ${C-dl}" stroke-dashoffset="${-off}" transform="rotate(-90 80 80)" style="--c:${C};animation-delay:${i*60}ms" onpointerenter="pieSel('${id}',${i})" onclick="pieSel('${id}',${i})"/>`;off+=L;return e}).join('');
 return`<div class="chw pie" id="${id}" onpointerleave="if(event.pointerType=='mouse')pieSel('${id}',-1)"><div class="pw"><svg viewBox="0 0 160 160" width="150" height="150" role="img" aria-label="${it.map(x=>x.n+' '+pc(x.v)+'%').join(', ')}">${sl}
 <text class="pc1" x="80" y="70" text-anchor="middle">${esc(o.lbl||'Total')}</text><text class="pc2" x="80" y="90" text-anchor="middle">${esc(mshort(t))}</text><text class="pc3" x="80" y="106" text-anchor="middle">${it.length} ${o.unit?o.unit+(it.length==1?'':'s'):it.length==1?'category':'categories'}</text></svg>
 <div class="lg">${it.map((x,i)=>`<div class="li" data-i="${i}" onpointerenter="pieSel('${id}',${i})" onclick="pieSel('${id}',${i})"><span><i style="background:${x.c}"></i>${x.n}</span><span><b>${esc(mshort(x.v))}</b> <small>${pc(x.v)}%</small></span></div>`).join('')}</div></div><div class="pact"></div></div>`}
@@ -1752,7 +1752,7 @@ const step=n=>{const p=Math.min(1,(n-t0)/D),k=1-Math.pow(1-p,3);e.innerHTML=mC(f
 const isSp=t=>t.amt<0&&!t.tr&&!t.set&&!isNC(t)&&!isTax(t);
 const mAdd=(m,k)=>new Date(+m.slice(0,4),+m.slice(5)-1+k,1).ymd().slice(0,7);
 function ring(p,col,sz,txt){sz=sz||64;const r=sz/2-6,c=2*Math.PI*r,v=Math.max(0,Math.min(1,p||0));
-return`<svg class="ring" width="${sz}" height="${sz}" viewBox="0 0 ${sz} ${sz}" role="img" aria-label="${Math.round(v*100)}%"><circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="#8883" stroke-width="7"/><circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="${col||'var(--acc)'}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-v)}" transform="rotate(-90 ${sz/2} ${sz/2})" style="transition:stroke-dashoffset .8s ease"/><text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle" font-size="${sz/4.6}" fill="var(--fg)">${txt!=null?txt:Math.round((p||0)*100)+'%'}</text></svg>`}
+return`<svg class="ring" width="${sz}" height="${sz}" viewBox="0 0 ${sz} ${sz}" role="img" aria-label="${Math.round(v*100)}%"><circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="#8883" stroke-width="7"/><circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="${col||'var(--acc)'}" stroke-width="7" stroke-linecap="round" class="rg" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-v)}" transform="rotate(-90 ${sz/2} ${sz/2})" style="--o:${c};transition:stroke-dashoffset .8s ease"/><text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle" font-size="${sz/4.6}" fill="var(--fg)">${txt!=null?txt:Math.round((p||0)*100)+'%'}</text></svg>`}
 // small trend line for the summary cards. o: lb=label per point, n=what the value is, d=show change from the point before
 function spark(v,col,o){if(!v||v.length<2)return'';o=o||{};col=col||'var(--acc)';const id='ch'+(++CHN),W=120,H=48,P=4,mn=Math.min(...v),mx=Math.max(...v),rg=mx-mn||1,g=(W-2*P)/(v.length-1),
 pt=v.map((y,i)=>[+(P+i*g).toFixed(1),+(H-5-(y-mn)/rg*(H-12)).toFixed(1)]),d='M'+pt.map(q=>q.join(',')).join('L'),last=pt[pt.length-1];
