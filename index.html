@@ -339,7 +339,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-09.3',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-11.1',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -400,8 +400,9 @@ S.cfg.fxcel=1;S.cfg.u=now()}
 if(!S.cfg.fxsub){[['eksxu4tmwfb3pyz','Netflix',84.8,'3og3z3gmweq081f','ajnq0ramweq02i7','2026-11-14'],['u13ob88mwfb5qp7','Icloud',11.9,'3og3z3gmweq081f','yk1s3cmmweq081k','2026-12-04'],['dybyux9mwfb81k4','ASTRO',159,'umk7qmumwepsk02','4bnbxpymwepzm9t','2026-11-25']].forEach(([id,name,amt,acc,cat,start])=>{if(S.rec.some(x=>x.id==id))return;delete S.del[id];S.rec.push({id,k:'sub',name,ty:'e',amt,acc,cat,freq:'m',ev:1,start,end:'',n:0,auto:true,on:true,u:now(),nt:0,to:''})});
 S.cfg.fxsub=1;S.cfg.u=now()}
 // restore accounts whose record vanished but whose transactions remain (never ones deleted on purpose)
-{const A=new Set(S.accs.map(a=>a.id)),M={};S.tx.forEach(t=>[t.acc,t.to].forEach(id=>{if(id&&!A.has(id)&&!S.del[id])(M[id]=M[id]||[]).push(t)}));
+function fixOrph(){const A=new Set(S.accs.map(a=>a.id)),M={};S.tx.forEach(t=>[t.acc,t.to].forEach(id=>{if(id&&!A.has(id)&&!S.del[id])(M[id]=M[id]||[]).push(t)}));
 Object.entries(M).forEach(([id,T])=>{let n=id=='a1'?'Cash':'';T.some(t=>{const m=/^Transfer: (.+?) → (.+)$/.exec(t.desc||'');if(m)n=n||(t.acc==id?m[1]:m[2]);return n});S.accs.push({id,name:n||'Restored account',t:id=='a1'?'cash':'bank',color:id=='a1'?'#22c55e':'#4f8cff',open:0,u:now()});S.cfg.u=now()})}
+fixOrph();
 if(!S.cfg.fxth){S.accs.forEach(a=>{if(a.t=='invest'&&/tabung haji|^lth$/i.test(a.name||'')){a.t='th';a.u=now()}});S.cfg.fxth=1;S.cfg.u=now()}
 // iPhone RM176 charges pay down the Celcom Phone Plan account: card -> plan transfers (card balance unchanged), and future ones post the same way
 if(!S.cfg.fxcel2){const K='14go9xrmweq081f',P='sf7dgjdmwfb4trq',c=S.accs.find(a=>/^celcom phone plan$/i.test((a.name||'').trim()));if(c){
@@ -823,7 +824,7 @@ else if(strict)o[k]=fx(v)}};
 walk(d,0);return d}
 function merge(r){clean(r);const del={...S.del};for(const k in r.del||{})del[k]=Math.max(del[k]||0,r.del[k]);
 for(const k of['tx','stm','cats','accs','shops','bills','buds','govr','fixed','rec','pay','rcm','recs','goals']){const m=new Map();for(const x of[...S[k],...(r[k]||[])]){const o=m.get(x.id);if(!o||x.u>o.u)m.set(x.id,x)}S[k]=[...m.values()].filter(x=>!(del[x.id]>=x.u))}
-S.del=del;if(r.cfg&&(r.cfg.u||0)>(S.cfg.u||0))S.cfg=r.cfg}
+S.del=del;if(r.cfg&&(r.cfg.u||0)>(S.cfg.u||0))S.cfg=r.cfg;fixOrph()}
 
 /* ---------- Google Drive ---------- */
 function auth(){return new Promise((res,rej)=>{const id=LS.getItem(CID);
@@ -2997,10 +2998,10 @@ const eeR=typeof c.epfEe=='number'&&!isNaN(c.epfEe)?c.epfEe:(old?0:11),erR=old?4
 const epfEe=ew>20000?+(ew*eeR/100).toFixed(2):up(band*eeR/100),epfEr=ew>20000?+(ew*erR/100).toFixed(2):up(band*erR/100);
 const sc=Math.min(sw,6000),mid=sc<=0?0:Math.ceil(sc/100)*100-50,soEe=old?0:up5(mid*0.005),soEr=up5(mid*(old?0.0125:0.0175)),eisEe=old?0:+(mid*0.002).toFixed(2);
 return{epfEe,epfEr,soEe,soEr,eisEe,eisEr:eisEe,eeR,erR,old}}
-function pcbEst(p){const c=S.cfg.pr||{},st=statCalc(p),dt=p.date||today(),y=dt.slice(0,4),mo=+dt.slice(5,7),n=13-mo,prev=S.pay.filter(x=>x.id!==p.id&&x.date.startsWith(y)&&x.date<dt),
+function pcbEst(p){const c=S.cfg.pr||{},st=statCalc(p),dt=p.date||today(),y=TYA=dt.slice(0,4),mo=+dt.slice(5,7),n=13-mo,prev=S.pay.filter(x=>x.id!==p.id&&x.date.startsWith(y)&&x.date<dt),
 ds=(l,k,re)=>l.reduce((a,q)=>a+(q.ded||[]).filter(d=>d.k?d.k==k:re.test(d.n||'')).reduce((b,d)=>b+(d.v||0),0),0),miss=Math.max(0,mo-1-prev.length),
 ytdG=prev.reduce((a,q)=>a+pg(q),0),ytdE=ds(prev,'epf',/epf|kwsp/i),ytdS=ds(prev,'socso',/socso|perkeso/i)+ds(prev,'eis',/^eis/i),paid=ds(prev,'pcb',/pcb|mtd/i),k=n+miss,
-ann=ytdG+pg(p)*k,rel=9000+Math.min(ytdE+st.epfEe*k,4000)+Math.min(ytdS+(st.soEe+st.eisEe)*k,350)+(c.mar=='m1'?4000:0)+(c.kids||0)*2000+(c.kidsHE||0)*8000+(c.dis?7000:0),ci=Math.max(0,ann-rel);
+ann=ytdG+pg(p)*k,rel=SELF(y)+Math.min(ytdE+st.epfEe*k,4000)+Math.min(ytdS+(st.soEe+st.eisEe)*k,350)+(c.mar=='m1'?4000:0)+(c.kids||0)*2000+(c.kidsHE||0)*8000+(c.dis?7000:0),ci=Math.max(0,ann-rel);
 let t=taxFor(ci);if(ci<=35000)t=Math.max(0,t-400-(c.mar=='m1'?400:0));return Math.max(0,Math.round((t-paid-t/12*miss)/n*100)/100)}
 function payApply(force,create){const st=statCalc(PE);PE.ded=PE.ded||[];PE.er=PE.er||[];
 const RX={epf:/epf|kwsp/i,socso:/socso|perkeso/i,eis:/^eis/i},set=(arr,k,n,v)=>{let x=arr.find(y=>y.k==k)||arr.find(y=>!y.k&&RX[k].test(y.n||''));if(!x){if(!create)return;x={n,v,k};arr.push(x)}x.k=k;if(force||!x.m)x.v=v;if(force)x.m=0};
@@ -3072,8 +3073,8 @@ const RLS=[
 {k:'life',n:'Life insurance / takaful',cap:3000,tag:1,note:'Self or spouse (children too from YA 2026). Premiums you pay, and extra voluntary EPF.'},
 {k:'prs',n:'PRS / deferred annuity',cap:3000,tag:1,note:'Private Retirement Scheme contributions or deferred annuity premiums.'},
 {k:'edins',n:'Education & medical insurance premiums',cap:4000,tag:1,note:'Premiums for self, spouse or children.'},
-{k:'lifestyle',n:'Lifestyle',cap:2500,tag:1,note:'Books, journals, newspapers, computer, smartphone, tablet, broadband internet, skills-enhancement courses.'},
-{k:'sports',n:'Sports',cap:1000,tag:1,note:'Sports equipment, facility fees (gym), competitions and training for self, spouse, child or parents.'},
+{k:'lifestyle',n:'Lifestyle',cap:2500,tag:1,note:'Books, journals, newspapers, computer, smartphone, tablet, broadband internet, skills-enhancement courses. YA 2027 (proposal): also AI tool subscriptions and pet adoption.'},
+{k:'sports',n:'Sports',cap:1000,tag:1,note:'Sports equipment, facility fees (gym), competitions and training for self, spouse, child or parents. YA 2027 (proposal): sports shoes up to RM300 within this.'},
 {k:'edu',n:'Education fees (self)',cap:7000,tag:1,note:'Tertiary or postgraduate fees; up-skilling courses recognised by the Department of Skills Development up to RM2,000.'},
 {k:'med',n:'Medical: serious diseases, fertility, child learning-disability care',cap:10000,grp:'med',tag:1,soft:1,note:'Self, spouse, child. Shares the RM10,000 limit with vaccination and dental.'},
 {k:'vacc',n:'Vaccination',cap:1000,grp:'med',tag:1,note:'Self, spouse, child. All NPRA-approved vaccines from YA 2026. Counts within the RM10,000 medical limit.'},
@@ -3085,17 +3086,22 @@ const RLS=[
 {k:'breast',n:'Breastfeeding equipment',cap:1000,soft:1,tag:1,note:'Working women with a child up to 2 years, once every 2 years.'},
 {k:'ev',n:'EV charging, composting machine, food-waste grinder, home CCTV',cap:2500,tag:1,note:'EV charging facilities (install, rent, buy, subscribe); composting machine once in 3 years; grinder and CCTV (YA 2026-2027) once in 2 years.'},
 {k:'supp',n:'Basic supporting equipment (disabled)',cap:6000,soft:1,tag:1,note:'For a disabled self, spouse, child or parent.'},
-{k:'tour',n:'Domestic tourism & cultural entrance fees',cap:1000,tag:1,ya:['2026'],note:'Museums, theme parks, national parks, zoos, cultural and art programmes. YA 2026 only.'},
+{k:'tour',n:'Domestic tourism & cultural entrance fees',cap:1000,tag:1,ya:['2026','2027'],note:'Museums, theme parks, national parks, zoos, cultural and art programmes. YA 2026, extended to YA 2027 (Budget 2027 proposal).'},
+{k:'postnatal',n:'Postnatal confinement care',cap:3000,grp:'med',soft:1,tag:1,ya:['2027'],note:'Budget 2027 proposal. Confinement centre or carer for the mother. Counts within the RM10,000 medical limit.'},
 {k:'home',n:'First home loan interest',cap:7000,soft:1,tag:1,note:'RM7,000 (house up to RM500,000) or RM5,000 (RM500,001–750,000). Sale & purchase agreement signed 2025–2027; 3 consecutive years.'}];
 const EX=[{k:'petrol',n:'Petrol, travel allowance or toll (official duties)',cap:6000},{k:'childcare',n:'Childcare allowance (children up to 12; elderly-care from YA 2025)',cap:3000},{k:'award',n:'Perquisite awards (cash or in kind)',cap:2000},{k:'device',n:'Amount for a smartphone, tablet or PC',cap:5000},{k:'park',n:'Parking allowance (actual amount)'},{k:'meal',n:'Meal allowance, same rate for all staff (actual amount)'},{k:'phone',n:'Mobile phone (1 unit) and monthly bills (1 line)'},{k:'loan',n:'Subsidised interest on housing, education or car loan'}];
-const TAXB=[[5000,0],[20000,.01],[35000,.03],[50000,.06],[70000,.11],[100000,.19],[400000,.25],[600000,.26],[2000000,.28],[Infinity,.3]];
-const taxFor=ci=>{let t=0,pv=0;for(const[u,r]of TAXB){if(ci>pv)t+=(Math.min(ci,u)-pv)*r;pv=u}return t},mrate=ci=>(TAXB.find(([u])=>ci<=u)||[0,.3])[1];
-function taxCalc(ya){const y=((S.cfg.tax||{})[ya])||{},pr=S.cfg.pr||{},pays=S.pay.filter(p=>p.date.startsWith(ya)),
+const TAXB=[[5000,0],[20000,.01],[35000,.03],[50000,.06],[70000,.11],[100000,.19],[400000,.25],[600000,.26],[2000000,.28],[Infinity,.3]],
+// Budget 2027 proposal (YA 2027): 70-100k 19%->18%, next band 25%->24%; band edges kept as YA 2026
+TAXB27=TAXB.map(([u,r])=>[u,r==.19?.18:r==.25?.24:r]),SELF=ya=>+ya>=2027?12000:9000;
+// shortcut: taxFor reads the year set by the last taxCalc/pcbEst call, pass ya explicitly if calls ever interleave
+let TYA='2026';
+const taxFor=ci=>{let t=0,pv=0;for(const[u,r]of(+TYA>=2027?TAXB27:TAXB)){if(ci>pv)t+=(Math.min(ci,u)-pv)*r;pv=u}return t},mrate=ci=>((+TYA>=2027?TAXB27:TAXB).find(([u])=>ci<=u)||[0,.3])[1];
+function taxCalc(ya){TYA=ya;const y=((S.cfg.tax||{})[ya])||{},pr=S.cfg.pr||{},pays=S.pay.filter(p=>p.date.startsWith(ya)),
 ds=(k,re)=>pays.reduce((a,p)=>a+(p.ded||[]).filter(d=>d.k?d.k==k:re.test(d.n||'')).reduce((b,d)=>b+(d.v||0),0),0),
 tagged=TX().filter(t=>t.tag&&t.amt<0&&t.date.startsWith(ya)),tg=k=>tagged.filter(t=>t.tag==k).reduce((a,t)=>a-t.amt,0),
 gr=pays.reduce((a,p)=>a+pg(p),0),gross=y.gi>0?y.gi:gr,ex=y.ex||{},exT=EX.reduce((a,e)=>a+(e.cap?Math.min(ex[e.k]||0,e.cap):(ex[e.k]||0)),0),
 taxable=Math.max(0,gross+(y.oth||0)-exT-(y.exp||0)),M=y.m||{},sp=pr.mar=='m1',
-auto=[{k:'self',n:'Individual',cap:9000,claim:9000,src:'Automatic for every tax resident.'},
+auto=[{k:'self',n:'Individual',cap:SELF(ya),claim:SELF(ya),src:'Automatic for every tax resident.'+(+ya>=2027?' Raised to RM12,000 for YA 2027 (Budget 2027 proposal).':'')},
 {k:'epf',n:'EPF (employee contributions)',cap:4000,claim:Math.min(ds('epf',/epf|kwsp/i)+(M.epf||0),4000),src:'From your payslips. Extra voluntary contributions count too.',mk:1},
 {k:'socso',n:'SOCSO + EIS (employee)',cap:350,claim:Math.min(ds('socso',/socso|perkeso/i)+ds('eis',/^eis/i)+(M.socso||0),350),src:'From your payslips.',mk:1},
 {k:'spouse',n:'Spouse with no income',cap:4000,claim:sp?4000:0,src:'Set in Profile (married, spouse has no income).'},
@@ -4034,5 +4040,5 @@ const amt=Math.abs(parseFloat(q.get('amt')))||0,desc=(q.get('desc')||'').slice(0
 try{history.replaceState(history.state,'',location.pathname+(q.toString()?'?'+q:'')+location.hash)}catch(e){}
 if(RO())return;setTimeout(()=>edit('',{amt:-Math.round(amt*100)/100,desc}),300)}
 function BOOT(){render();quickFromLink();if(nsU())setTimeout(()=>nsPull(1),2500);if(JOIN)setTimeout(()=>spJoinM(JOIN),300);setTimeout(goldAuto,1500);setTimeout(hAuto,2000);setTimeout(rcNag,2500);if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}if(LS.getItem(SU))setTimeout(sync,800);else if(LS.getItem(ON)){setStatus('Tap Settings › Sync to reconnect');setTimeout(sync,1200)}}
-if(IDBW){$('#app').innerHTML='<div style="padding:38vh 16px 0;text-align:center;color:var(--mut)">Loading your ledger…</div>';storeGet().then(r=>{if(!r||!r.json)throw new Error('nothing saved');S=norm(JSON.parse(r.json));IDBW=false;txDirty();if(autoRec())persist();BOOT()}).catch(e=>{logErr('storage','Could not open the saved ledger: '+(e&&e.message));$('#app').innerHTML='<div style="padding:30vh 16px 0;text-align:center"><b>Could not open your saved ledger</b><br><small>Close Ledger completely and open it again. Your data is also in your Google Sheet.</small>'+(LS.getItem(SU)?'<br><button style="max-width:320px;margin-top:14px" onclick="IDBW=false;[\'ledger.big\',\'ledger.sent\',\'ledger.rev\'].forEach(k=>LS.removeItem(k));BOOT()">Load from my Google Sheet</button>':'')+'</div>'})}else BOOT();
+if(IDBW){$('#app').innerHTML='<div style="padding:38vh 16px 0;text-align:center;color:var(--mut)">Loading your ledger…</div>';storeGet().then(r=>{if(!r||!r.json)throw new Error('nothing saved');S=norm(JSON.parse(r.json));IDBW=false;fixOrph();txDirty();if(autoRec())persist();BOOT()}).catch(e=>{logErr('storage','Could not open the saved ledger: '+(e&&e.message));$('#app').innerHTML='<div style="padding:30vh 16px 0;text-align:center"><b>Could not open your saved ledger</b><br><small>Close Ledger completely and open it again. Your data is also in your Google Sheet.</small>'+(LS.getItem(SU)?'<br><button style="max-width:320px;margin-top:14px" onclick="IDBW=false;[\'ledger.big\',\'ledger.sent\',\'ledger.rev\'].forEach(k=>LS.removeItem(k));BOOT()">Load from my Google Sheet</button>':'')+'</div>'})}else BOOT();
 </script></body></html>
