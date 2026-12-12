@@ -339,7 +339,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-11.9',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-12.1',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -409,7 +409,7 @@ if(!S.cfg.fxcel2){const K='14go9xrmweq081f',P='sf7dgjdmwfb4trq',c=S.accs.find(a=
 S.tx.filter(t=>t.rc==P&&!t.tr&&t.acc==K).forEach(t=>Object.assign(t,{tr:1,to:c.id,amt:Math.abs(t.amt),cat:'',u:now()}));
 const r=S.rec.find(x=>x.id==P);if(r)Object.assign(r,{ty:'bn',to:c.id,u:now()});S.cfg.fxcel2=1;S.cfg.u=now()}}
 S.cats.forEach(c=>{if(!c.ty)c.ty=(c.id=='c6'||/salary|income|bonus|interest|dividend|refund/i.test(c.name))?'i':'e'});
-if(!S.cats.some(c=>c.id=='cadj')&&!(S.del||{}).cadj)S.cats.push({id:'cadj',name:'Balance adjustment',i:'⚖️',color:'#94a3b8',ty:'e',u:0});
+if(!S.cats.some(c=>c.id=='cadj')&&!(S.del||{}).cadj)S.cats.push({id:'cadj',name:'Balance adjustment',i:'⚖️',color:'#94a3b8',ty:'e',u:0});[['cbc','Capital into business','💼','#6366f1','e'],['cbd','Drawings from business','💼','#22c55e','i']].forEach(([id,name,i,color,ty])=>{if(!S.cats.some(c=>c.id==id)&&!(S.del||{})[id])S.cats.push({id,name,i,color,ty,u:0})});
 S.shops=S.shops||[['s1','Shell','🐚'],['s2','Petronas','⛽'],['s3',"Lotus's",'🛒'],['s4','Shopee','🧡'],['s5','Grab','🚖'],['s6','Starbucks','☕']].map(([id,name,i])=>({id,name,i,color:'#94a3b8',u:0}));
 [['c8','Fuel','⛽','#f97316'],['c9','Car service','🔧','#14b8a6']].forEach(([id,name,i,color])=>{if(!S.cats.some(c=>c.id==id)&&!(S.del||{})[id])S.cats.push({id,name,i,color,u:0})});
 let rt='pl',op={},ag='debit',cg='e',rk='rep',OW='b',fc='',rv='l',gf='a',GV='',RCX={acc:'',end:'',bal:'',bank:[]},IMGO=null,rmode='m',xf='',xt='',py=today().slice(0,4),PE=null,PFILES=[],taxY=today().slice(0,4),sy=today().slice(0,4),sm=today().slice(5,7),sa='',ME=null,view='',selMode=false,SELS=new Set(),LASTIDS=[],rf=today().slice(0,8)+'01',rto=new Date(new Date().getFullYear(),new Date().getMonth()+1,0).ymd(),tab='ov',ym=today().slice(0,7),fa='',q='',cur=null,status='Local only',tok=null,tokExp=0,busy=false,timer;
@@ -560,7 +560,7 @@ function cumTo(id,d){const o=bix(id);if(!o)return 0;if(!d)return o.c[o.c.length-
 const rkey=(t,a)=>t.id+'|'+a,RMAP=()=>RMC||(RMC=Object.fromEntries(S.rcm.map(x=>[x.id,x]))),rst=(t,a)=>{if(isG(a)){const g=gMem(a),m=g.includes(t.acc)?t.acc:g.includes(t.to)?t.to:null;return m?RMAP()[rkey(t,m)]||{}:{}}return RMAP()[rkey(t,a)]||{}},isRecd=t=>!!(rst(t,t.acc).rcn||(t.to&&rst(t,t.to).rcn));
 function rcSet(t,a,patch){if(isG(a)){gMem(a).filter(m=>t.acc==m||t.to==m).forEach(m=>rcSet(t,m,patch));return}const k=rkey(t,a),o=S.rcm.find(x=>x.id==k);if(o)Object.assign(o,patch,{u:now()});else S.rcm.push({id:k,cl:0,rcn:'',...patch,u:now()});RMC=null}
 function unrec(t){let n=0;S.rcm.filter(x=>x.id.startsWith(t.id+'|')&&(x.rcn||x.cl)).forEach(x=>{if(x.rcn)n++;x.rcn='';x.cl=0;x.u=now()});RMC=null;return n}
-const isTax=t=>!!(t.tax||t.tag=='zakat'||(t.pay&&/pcb|mtd|income tax|zakat/i.test(t.desc||''))),isNC=t=>!!(t.nc||t.cat=='cer');
+const isTax=t=>!!(t.tax||t.tag=='zakat'||(t.pay&&/pcb|mtd|income tax|zakat/i.test(t.desc||''))),isNC=t=>!!(t.nc||t.cat=='cer'||t.cat=='cbc'||t.cat=='cbd');
 function evalF(e,v){try{if(!/^[\w\s+\-*/().,%^]*$/.test(e))return 0;const ok=['cost','res','life','rate','n','nbv','min','max','round','abs'];if((e.match(/[A-Za-z_]\w*/g)||[]).some(x=>!ok.includes(x)))return 0;
 const r=Function('cost','res','life','rate','n','nbv','min','max','round','abs','"use strict";return ('+e.replace(/\^/g,'**')+')')(v.cost,v.res,v.life,v.rate,v.n,v.nbv,Math.min,Math.max,Math.round,Math.abs);return isFinite(r)?r:0}catch(x){return 0}}
 function annual(a,n,nbv){if(a.m=='rb')return nbv*(a.rate||0)/100;if(a.m=='cu')return evalF(a.expr||'0',{cost:a.cost,res:a.res||0,life:a.life||1,rate:a.rate||0,n,nbv});return(a.cost-(a.res||0))/(a.life||1)}
