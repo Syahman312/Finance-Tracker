@@ -5,7 +5,7 @@ const CLIENT_ID = '';   // turns on Sign in with Google: paste your Google Clien
 // role: owner (everything), edit (add and change records), view (read only). active FALSE locks that person out at once.
 
 const GARAGE_ID = '';   // paste the ID of Garage's Google Sheet (in its URL, between /d/ and /edit)
-const VERSION = '2026-12-12.1';   // do not edit — lets the app check this script is up to date
+const VERSION = '2026-12-12.2';   // do not edit — lets the app check this script is up to date
 const KEEP_BACKUPS = 60;   // how many daily backups to keep in the "Ledger backups" Drive folder
 
 const VIEW_KEY = '';   // optional: a second, read-only key you can share so someone can monitor your ledger
@@ -75,6 +75,9 @@ function doPost(e) {
       && !Object.keys(req.data.del || {}).length && !req.cfgChanged;
     let g = null, gerr = '';
     if (req.garage) { try { g = garage(); } catch (x) { gerr = String(x); } }
+    // the app's own account balances (they include Garage and Nest costs that live only on the phone), for linked apps like Nest.
+    // Saved before the quick reply below, since most syncs have nothing new
+    if (req.bals && typeof req.bals === 'object') { const j = JSON.stringify(req.bals); if (j.length < 8500) P.setProperty('bals', j); }
     // nothing new from this device and nothing new on the server: a quick reply, no data sent back
     const ep = P.getProperty('ep') || '', lbk = +(P.getProperty('bk') || 0);
     if (empty && req.since && +req.since === rev) return out({ same: true, rev: rev, garage: g, gerr: gerr, v: VERSION, ep: ep, lbk: lbk });
@@ -89,8 +92,6 @@ function doPost(e) {
       if (JSON.stringify(merged) !== before) { store(ss, merged); nrev++; P.setProperty('rev', String(nrev)); if (req.part !== 'more') view(ss, merged); }   // only a real change counts
     }
     if (req.part === 'more') return out({ ok: true, rev: nrev, v: VERSION, ep: ep });   // more pieces of this upload are coming
-    // the app's own account balances (they include Garage and Nest costs that live only on the phone), for linked apps like Nest
-    if (req.bals && typeof req.bals === 'object') { const j = JSON.stringify(req.bals); if (j.length < 8500) P.setProperty('bals', j); }
     // a backup once a day, even if the daily timer was never switched on
     if (Date.now() - lbk > 20 * 3600 * 1000) { try { backupNow('auto', merged); } catch (x) {} }
     if (g === null) { try { g = garage(); } catch (x) { gerr = String(x); } }

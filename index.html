@@ -873,7 +873,7 @@ function shopId(){const n=($('#f_shop').value||'').trim();if(!n)return'';let h=S
 if(!h){h={id:uid(),name:n,i:'🏷️',color:'#94a3b8',u:now()};S.shops.push(h)}return h.id}
 const SU='ledger.sheet',SK='ledger.key',SSN='ledger.sess';
 /* ===== SYNC ===== */
-let LASTERR='';const SCRIPT_V='2026-12-12.1';let oldScript=false;
+let LASTERR='';const SCRIPT_V='2026-12-12.2';let oldScript=false;
 async function post(u,body){const ss_=LS.getItem(SSN);if(ss_&&u==LS.getItem(SU))body={...body,sess:ss_};let r;try{r=await fetch(u,{method:'POST',body:JSON.stringify(body)})}catch(e){throw new Error('No connection to the script. Check the internet and that the Web App URL is right.')}
 const t=await r.text();
 if(/^\s*</.test(t)){if(/accounts\.google\.com|Sign in/i.test(t))throw new Error('The script asked for a Google sign-in. Redeploy it with "Who has access: Anyone".');
