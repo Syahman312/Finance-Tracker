@@ -5,10 +5,11 @@ const CLIENT_ID = '';   // turns on Sign in with Google: paste your Google Clien
 // role: owner (everything), edit (add and change records), view (read only). active FALSE locks that person out at once.
 
 const GARAGE_ID = '';   // paste the ID of Garage's Google Sheet (in its URL, between /d/ and /edit)
-const VERSION = '2026-12-12.2';   // do not edit — lets the app check this script is up to date
+const VERSION = '2026-12-16.1';   // do not edit — lets the app check this script is up to date
 const KEEP_BACKUPS = 60;   // how many daily backups to keep in the "Ledger backups" Drive folder
 
 const VIEW_KEY = '';   // optional: a second, read-only key you can share so someone can monitor your ledger
+const WIDGET_KEY = '';   // optional: a key for the phone widget (Scriptable). It can read only the small summary (net worth, cash, owed, spent, bills due), nothing else
 
 // Run once: pick "setup" in the toolbar, press Run, allow access. Makes the Members tab and says what is still missing.
 function setup() {
@@ -40,6 +41,10 @@ function doPost(e) {
       const rm = req.sess ? who(req, keyOn) : null;
       if (!(rm && !rm.err) && !(keyOn && req.key === KEY) && !(VIEW_KEY && req.key === VIEW_KEY)) { wrong(); return out({ error: 'Wrong key' }); }
       return out({ data: load(SpreadsheetApp.getActiveSpreadsheet()), bals: JSON.parse(PropertiesService.getScriptProperties().getProperty('bals') || 'null'), v: VERSION });
+    }
+    if (req.action === 'widget') {   // the phone widget: only the summary the app sent on its last sync
+      if (!(WIDGET_KEY && req.key === WIDGET_KEY) && !(keyOn && req.key === KEY)) { wrong(); return out({ error: 'Wrong key' }); }
+      return out({ w: JSON.parse(PropertiesService.getScriptProperties().getProperty('wid') || 'null'), v: VERSION });
     }
     if (req.action === 'signin') return out(signin(req, wrong));
     const me = who(req, keyOn);
@@ -78,6 +83,7 @@ function doPost(e) {
     // the app's own account balances (they include Garage and Nest costs that live only on the phone), for linked apps like Nest.
     // Saved before the quick reply below, since most syncs have nothing new
     if (req.bals && typeof req.bals === 'object') { const j = JSON.stringify(req.bals); if (j.length < 8500) P.setProperty('bals', j); }
+    if (req.wid && typeof req.wid === 'object') { const j = JSON.stringify(req.wid); if (j.length < 8500) P.setProperty('wid', j); }
     // nothing new from this device and nothing new on the server: a quick reply, no data sent back
     const ep = P.getProperty('ep') || '', lbk = +(P.getProperty('bk') || 0);
     if (empty && req.since && +req.since === rev) return out({ same: true, rev: rev, garage: g, gerr: gerr, v: VERSION, ep: ep, lbk: lbk });
