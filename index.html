@@ -339,7 +339,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-16.2',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-17.1',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -3009,7 +3009,7 @@ function saveRc(id,k){const gv=x=>{const e=$('#r_'+x);return e?e.value:''},a=par
 const nid=id||uid();put('rec',{...(S.rec.find(x=>x.id==id)||{}),id:nid,k,name:gv('n'),ty:gv('t')||'e',amt:a,acc:gv('ac'),cat:gv('c'),freq:gv('f'),ev:Math.max(1,parseInt(gv('e'))||1),start:gv('s'),end:gv('d'),n:k=='rep'?((S.rec.find(x=>x.id==id)||{}).n||0):parseInt(gv('x'))||0,nt:k=='rep'?Math.max(0,parseInt(gv('x'))||0):0,to:RTY[gv('t')]?gv('to'):'',auto:$('#r_au').checked,on:$('#r_on').checked});{const fm=$('#r_fm'),r=S.rec.find(x=>x.id==nid);if(fm&&r&&avFam(r)!=fm.checked)avF(nid)}RFAM=0;closeM();if(autoRec())save()}
 function dueList(r){const has=new Set(S.tx.map(x=>x.id));return rocc(r,today()).filter(d=>!has.has(rid(r,d))&&!S.del[rid(r,d)])}
 function rcPost(id){if(RO())return;const r=S.rec.find(x=>x.id==id);if(!r)return;const due=dueList(r),l=due.length?due:[nextOcc(r)].filter(Boolean);if(!l.length)return;
-l.forEach(d=>S.tx.push(rtx(r,d)));save();setStatus(l.length+(l.length>1?' payments recorded':' payment recorded'))}
+const t=today();l.forEach(d=>{const x=rtx(r,d);if(d!=t)Object.assign(x,{date:t,note:x.note+' · due '+fmtD(d)});S.tx.push(x)});save();setStatus(l.length+(l.length>1?' payments recorded':' payment recorded'))}
 function delRc(id){if(confirm('Delete this item? Transactions already recorded stay.')){rm('rec',id);closeM()}}
 function bovw(){const bl=BL().map(b=>({b,sp:bspent(b,ym)})),m=bl.filter(x=>x.b.per=='m'&&!dup(x.b)),tb=m.reduce((a,x)=>a+x.b.amt,0),ts=m.reduce((a,x)=>a+x.sp,0);
 if(!bl.length)return`<h4>Budget</h4><div class="card" onclick="go('bd')" style="cursor:pointer"><small>No budgets yet — tap to add one ›</small></div>`;
