@@ -28,10 +28,10 @@ async function post(body) {
 
 // summary from the last Ledger sync, plus what this phone added since then
 async function load() {
-  let w = null, off = false;
-  try { w = (await post({ action: 'widget' })).w; if (w) wr(F.w, w); } catch (e) { off = true; }
+  let w = null, off = false, err = '';
+  try { w = (await post({ action: 'widget' })).w; if (w) wr(F.w, w); } catch (e) { off = true; err = e.message || String(e); }
   if (!w) w = rd(F.w, null);
-  if (!w) return { w: null, off };
+  if (!w) return { w: null, off, err };
   const t = ymd(new Date()), m = t.slice(0, 7), added = rd(F.add, []).filter(x => x.u > (w.at || 0));
   wr(F.add, added);
   w = Object.assign({}, w, { r: (w.r || []).slice() });
@@ -197,11 +197,20 @@ cat=D.cat&&CL().some(c=>c[0]==D.cat)?D.cat:((CL()[0]||[])[0]||'');draw();
 </script></body></html>`;
 }
 
-async function entry(w, cat, ty) {
-  if (!w || !(w.ce || []).length) { const a = new Alert(); a.title = 'Ledger'; a.message = 'No categories yet. Open Ledger, sync once (Settings › Sync), then try again.'; a.addAction('OK'); await a.present(); return; }
+// plain message screen, so the entry never shows blank while waiting or when something is wrong
+const msgPage = (t, sub) => `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box;background:${BG};color:${FG};font-family:system-ui,-apple-system,sans-serif}b{font-size:20px;margin:10px 0}p{color:${MUT};font-size:14px;line-height:1.5;white-space:pre-line;word-break:break-word}</style></head><body><div style="font-size:40px">${t[0]}</div><b>${t[1]}</b><p>${String(sub).replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;')}</p></body></html>`;
+
+async function entry(cat, ty) {
+  const wv = new WebView(); await wv.loadHTML(msgPage(['⏳', 'Loading…'], 'Getting your categories from your Google Sheet.\nThe first time can take 10 to 20 seconds.'));
+  const closed = wv.present(false).then(() => null), stop = async h => { await wv.loadHTML(h); await closed; };
+  if (/PASTE/.test(URL + KEY)) return stop(msgPage(['✏️', 'Fill in URL and KEY'], 'Open this script in Scriptable and replace the two PASTE lines at the top:\nURL = your Google script URL (Ledger › Settings)\nKEY = the WIDGET_KEY you typed in the Google script.'));
+  await flush().catch(() => 0);
+  const { w, err } = await load();
+  if (!w || !(w.ce || []).length) return stop(err
+    ? msgPage(['⚠️', 'Could not reach your Google script'], err + '\n\nCheck the URL and KEY at the top of this script. Also check the Google script was deployed again (Deploy › Manage deployments › New version) with WIDGET_KEY filled in.')
+    : msgPage(['🔄', 'No categories yet'], 'Open Ledger and sync once (Settings › Sync), then press ▶ again.'));
   if (cat && !(w.ce || []).some(c => c[0] === cat) && (w.ci || []).some(c => c[0] === cat)) ty = 'i';
-  const wv = new WebView(); await wv.loadHTML(page(w, cat, ty));
-  const closed = wv.present(false).then(() => null);
+  await wv.loadHTML(page(w, cat, ty));
   for (;;) {
     const raw = await Promise.race([wv.evaluateJavaScript('waitSave(completion)', true), closed]);
     if (!raw) break;
@@ -220,10 +229,11 @@ async function entry(w, cat, ty) {
 }
 
 // ---------- start ----------
-await flush().catch(() => 0);
-const { w, off } = await load();
 const qp = args.queryParameters || {};
-if (config.runsInWidget) Script.setWidget(widget(w, off, config.widgetFamily || 'medium'));
-else if (qp.preview) { const L = widget(w, off, qp.preview); await (qp.preview === 'small' ? L.presentSmall() : qp.preview === 'large' ? L.presentLarge() : L.presentMedium()); }
-else await entry(w, qp.cat || '', qp.ty === 'i' ? 'i' : 'e');
+if (config.runsInWidget || qp.preview) {
+  await flush().catch(() => 0);
+  const { w, off } = await load();
+  if (config.runsInWidget) Script.setWidget(widget(w, off, config.widgetFamily || 'medium'));
+  else { const L = widget(w, off, qp.preview); await (qp.preview === 'small' ? L.presentSmall() : qp.preview === 'large' ? L.presentLarge() : L.presentMedium()); }
+} else await entry(qp.cat || '', qp.ty === 'i' ? 'i' : 'e');
 Script.complete();
