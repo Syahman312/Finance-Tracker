@@ -339,7 +339,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-18.6',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-18.7',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -2266,13 +2266,15 @@ st.querySelectorAll('.wc').forEach(c=>{const o=old[c.dataset.id],h=c.offsetHeigh
 c.animate([{height:o+'px'},{height:h+'px'}],{duration:380,easing:'cubic-bezier(.2,.8,.2,1)'}).onfinish=()=>c.style.overflow=''})}
 // Credit and Debit tabs: one stack per type (cards, BNPL, loans / cash, bank, e-wallet) with the total in each header
 const TGH={credit:{card:'💳 Credit cards',bnpl:'🛍️ BNPL',loan:'🏦 Loans',borrow:'🤝 Borrowed (I owe)',lend:'🤲 Lent (owed to me)'},debit:{cash:'💵 Cash',bank:'🏦 Banks',ewallet:'📱 E-wallets'}};
-function crWallet(L,g){const T=TGH[g];if(!L.length)return wallet(L,g);
-return'<div class="tgw">'+Object.keys(T).filter(t=>L.some(a=>a.t==t)).map(t=>{const M=L.filter(a=>a.t==t);return`<div><h4 class="fl"><span>${T[t]} · ${M.length}</span><span>${money((g=='credit'?Math.abs:Number)(M.reduce((x,a)=>x+bal(a),0)))}</span></h4>`+wallet(M,g+'-'+t)+'</div>'}).join('')+'</div>'}
+/* EzyPay-style plans on a card limit are part of that card (Maybank: converted amount uses the card limit, instalments billed on the card statement): show them inside the card */
+const ezK=a=>a.t=='card'?S.accs.filter(x=>x.t=='bnpl'&&x.shr==a.id&&!x.dCls):[],ezIn=a=>a.t=='bnpl'&&!!a.shr&&S.accs.some(c=>c.id==a.shr&&c.t=='card'),cBal=a=>bal(a)+ezK(a).reduce((s_,x)=>s_+bal(x),0);
+function crWallet(L,g){L=L.filter(a=>!ezIn(a));const T=TGH[g];if(!L.length)return wallet(L,g);
+return'<div class="tgw">'+Object.keys(T).filter(t=>L.some(a=>a.t==t)).map(t=>{const M=L.filter(a=>a.t==t);return`<div><h4 class="fl"><span>${T[t]} · ${M.length}</span><span>${money((g=='credit'?Math.abs:Number)(M.reduce((x,a)=>x+cBal(a),0)))}</span></h4>`+wallet(M,g+'-'+t)+'</div>'}).join('')+'</div>'}
 function wallet(L,g){if(!L.length)return'<small>No accounts here yet</small>';const ym=today().slice(0,7);
-return wStack(L.map(a=>{const b=bal(a),lb=isL(a),v=lb?-b:b,neg=lb?v>0.005:v<-0.005,T=TX().filter(t=>t.acc==a.id&&!t.tr&&!t.set&&t.date.slice(0,7)==ym),inc=T.filter(t=>t.amt>0).reduce((s,t)=>s+t.amt,0),out=-T.filter(t=>t.amt<0).reduce((s,t)=>s+t.amt,0),i=dueInfo(a);
-return{id:a.id,lg:lg(a),name:a.name,col:wCol(a),amt:wAmt(v,neg),tap:`acSheet('${a.id}')`,body:`<small style="opacity:.75">${acSub(a,b)}</small><div class="wbal">${wAmt(v,neg)}</div>${i?`<div>${dueTag(i)}</div>`:''}<div class="fl" style="margin-top:12px"><div><small style="opacity:.7">Income this month</small><br><b>${money(inc)}</b></div><div style="text-align:right"><small style="opacity:.7">Spent this month</small><br><b>${money(out)}</b></div></div><small style="opacity:.6;display:block;margin-top:10px">Tap for records, transfer, pay and more ›</small>`}}),g)}
+return wStack(L.map(a=>{const K=ezK(a),b=cBal(a),lb=isL(a),v=lb?-b:b,neg=lb?v>0.005:v<-0.005,T=TX().filter(t=>t.acc==a.id&&!t.tr&&!t.set&&t.date.slice(0,7)==ym),inc=T.filter(t=>t.amt>0).reduce((s,t)=>s+t.amt,0),out=-T.filter(t=>t.amt<0).reduce((s,t)=>s+t.amt,0),i=dueInfo(a);
+return{id:a.id,lg:lg(a),name:a.name,col:wCol(a),amt:wAmt(v,neg),tap:`acSheet('${a.id}')`,body:`<small style="opacity:.75">${acSub(a,b)}</small><div class="wbal">${wAmt(v,neg)}</div>${K.length?`<div style="font-size:13px;opacity:.85;margin:-4px 0 6px">Card ${money(Math.abs(bal(a)))}${K.map(x=>` · <a style="color:inherit;text-decoration:underline" onclick="event.stopPropagation();acSheet('${x.id}')">${esc(x.name.replace(/^maybank\s*(mbb\s*)?/i,''))} ${money(Math.abs(bal(x)))}</a>`).join('')}<br><small style="opacity:.8">${K.length>1?'Plans are':'The plan is'} billed monthly on this card</small></div>`:''}${i?`<div>${dueTag(i)}</div>`:''}<div class="fl" style="margin-top:12px"><div><small style="opacity:.7">Income this month</small><br><b>${money(inc)}</b></div><div style="text-align:right"><small style="opacity:.7">Spent this month</small><br><b>${money(out)}</b></div></div><small style="opacity:.6;display:block;margin-top:10px">Tap for records, transfer, pay and more ›</small>`}}),g)}
 // overview: debit + credit cards as one wallet, with the front card's last 3 records
-function ovWal(){const L=S.accs.filter(a=>grp(a)=='debit'||grp(a)=='credit');if(!L.length)return'';const i0=Math.max(0,L.findIndex(a=>a.id==WSEL.ov)),n=L.length;
+function ovWal(){const L=S.accs.filter(a=>(grp(a)=='debit'||grp(a)=='credit')&&!ezIn(a));if(!L.length)return'';const i0=Math.max(0,L.findIndex(a=>a.id==WSEL.ov)),n=L.length;
 const X=(i,h)=>`<div class="ovx" data-i="${i}" ${i==i0?'':'hidden'}>${h}</div>`,
 rec=a=>{const R=TXA().filter(t=>t.acc==a.id||t.to==a.id).slice(-5).reverse();return R.length?recordsHtml(R,a.id).replace(/<div class="dh">.*?<\/div>/g,''):'<small>No records yet</small>'},
 // desktop only: this month for the card in view, and where its money went
@@ -2293,7 +2295,7 @@ const ovT=(p,n)=>`z-index:${n-p};opacity:${p>2?0:1};pointer-events:${p?'none':'a
 let OVB=0,OVX=null,OVM=0;
 // show card i on top, and its dot and panels; remember it for the next render
 function ovSw(i){const o=document.querySelector('.ovsw');if(!o)return;const C=[...o.children],n=C.length,w=o.closest('.ovw');o.dataset.i=i;
-C.forEach((e,k)=>e.style.cssText=ovT((k-i+n)%n,n));WSEL.ov=(S.accs.filter(a=>grp(a)=='debit'||grp(a)=='credit')[i]||{}).id;
+C.forEach((e,k)=>e.style.cssText=ovT((k-i+n)%n,n));WSEL.ov=(S.accs.filter(a=>(grp(a)=='debit'||grp(a)=='credit')&&!ezIn(a))[i]||{}).id;
 w.querySelectorAll('.ovdt i').forEach((d,k)=>d.className=k==i?'on':'');w.querySelectorAll('.ovx').forEach(d=>d.hidden=d.dataset.i!=i)}
 // forward: top card flies out (toward the swipe) and goes to the back; back: the last card flies in on top
 function ovGo(d,dx){const o=document.querySelector('.ovsw');if(!o||OVB)return;const C=[...o.children],n=C.length,i=+o.dataset.i;if(n<2)return ovSw(i);OVB=1;
