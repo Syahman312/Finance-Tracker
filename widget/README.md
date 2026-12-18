@@ -28,7 +28,11 @@ iPhone does not let a widget open the Ledger Home Screen app with your data, so 
 3. Fill in the top lines:
    - `URL`: your Google script URL, the same one as in Ledger › Settings.
    - `KEY`: the `WIDGET_KEY` from step 1.
-4. Press ▶ once. The entry screen should open with your categories.
+4. Press ▶ once. You see "Loading…" first, then the entry screen with your categories. The first time can take 10 to 20 seconds.
+   - "Fill in URL and KEY": the two PASTE lines at the top are still there.
+   - "Could not reach your Google script": check the URL and KEY, and that you deployed a new version of the Google script in step 1.
+   - "No categories yet": open Ledger and sync once, then press ▶ again.
+   - If you update this script later, delete everything in Scriptable first, then paste the new one in.
 
 ## 3. Add the widget
 
