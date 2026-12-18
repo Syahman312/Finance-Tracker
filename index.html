@@ -339,7 +339,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-18.9',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-18.10',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -3551,7 +3551,7 @@ STOP=/(page \d|halaman|important|notice|perhatian|total (debit|credit)|jumlah|en
 let colO=null,colI=null,colB=null;
 lines.forEach(l=>{const W=words(l),t=W.map(w=>w.s).join(' ');if(!/(withdraw|debit|pengeluaran|keluar|deposit|credit|kemasukan|masuk|amount|amaun|balance|baki)/i.test(t)||amts(W).length)return;
 W.forEach(w=>{if(/^(withdrawal|withdrawals|debit|debits|pengeluaran|keluar)$/i.test(w.s))colO=w.cx;else if(/^(deposit|deposits|credit|credits|kemasukan|masuk)$/i.test(w.s))colI=w.cx;else if(/^(balance|baki)$/i.test(w.s))colB=w.cx})});
-let open=null,close=null,prev=null,cur=null,pend=null;const L=[];
+let open=null,open0=null,close=null,prev=null,cur=null,pend=null;const L=[];
 const push=(x,W2,desc)=>{let A=amts(W2);if(!A.length)return false;let bal=null;
 if(A.length>=2){const b=A[A.length-1];bal=b.sg<0?-b.v:b.v;A=A.slice(0,-1)}
 const a=A.find(z=>z.v>0)||A[0];let sg=a.sg,how=sg?'marker':'';
@@ -3567,7 +3567,7 @@ if(/(statement date|tarikh penyata)/i.test(t)&&!sdt){const k2=W.findIndex(w=>/^(
 if(/(minimum (payment|amount|due)|bayaran minimum)/i.test(t)&&!dateAt(W)){const m=lastAmt(W);if(m!=null&&minp==null)minp=m;continue}
 if(/(statement date|tarikh penyata)/i.test(t)&&!dateAt(W)){const d=findD(W);if(d&&!sdt)sdt=d;if(!OPEN.test(t)&&!CLOSE.test(t))continue}
 if(/(credit limit|had kredit)/i.test(t)&&!dateAt(W)&&!OPEN.test(t)&&!CLOSE.test(t)){const m=lastAmt(W);if(m!=null&&climit==null)climit=m;continue}
-if(OPEN.test(t)){const A=amts(W);if(A.length){const z=A[A.length-1];open=z.sg<0?-z.v:z.v;if(prev==null)prev=open}cur=null;continue}
+if(OPEN.test(t)){const A=amts(W);if(A.length){const z=A[A.length-1];open=z.sg<0?-z.v:z.v;if(open0==null)open0=open;if(prev==null)prev=open}cur=null;continue}
 if(CLOSE.test(t)){const A=amts(W);if(A.length){const z=A[A.length-1];close=z.sg<0?-z.v:z.v}cur=null;continue}
 const dt=dateAt(W);
 if(dt){const rest=W.slice(dt.n);let W2=rest;const d2=dateAt(rest);if(d2)W2=rest.slice(d2.n);
@@ -3579,11 +3579,29 @@ if(pend&&A.length){push({d:pend.d},W,pend.desc+' '+txt);pend=null;continue}
 if(cur&&!A.length&&txt&&cur.desc.split(' · ').length<4&&txt.length<80)cur.desc+=' · '+txt}
 if(open==null&&L.length&&L[0].bal!=null)open=+(L[0].bal-(card?-1:1)*L[0].amt).toFixed(2);
 if(close==null&&L.length){const lb=[...L].reverse().find(x=>x.bal!=null);if(lb)close=lb.bal}
+/* several monthly statements in one PDF: the first opening balance is the real start, if it adds up */
+if(open0!=null&&open0!==open&&close!=null){const s0=L.reduce((s,x)=>s+x.amt,0);if(Math.abs(open0+(card?-s0:s0)-close)<0.011)open=open0}
 const sum=L.reduce((s,x)=>s+x.amt,0),exp=open!=null?+(open+(card?-sum:sum)).toFixed(2):null,
 ok=open!=null&&close!=null&&Math.abs(exp-close)<0.011,guess=L.filter(x=>x.how=='guess').length;
 return{lines:L,open,close,exp,ok,guess,card,sdt,dueD,minp,climit,from:L.length?L.map(x=>x.date).sort()[0]:'',to:L.length?L.map(x=>x.date).sort().slice(-1)[0]:''}}
 
 let SPR=null;
+/* a bank statement covering several months: split it per calendar month, each month's balance carried from the one before */
+function stMonths(r){if(r.card||!r.lines.length)return[];const ms=[...new Set(r.lines.map(x=>x.date.slice(0,7)))].sort();if(ms.length<2)return[];
+let run=r.open!=null?r.open:r.lines[0].bal!=null?+(r.lines[0].bal-r.lines[0].amt).toFixed(2):null;if(run==null)return[];
+return ms.map((m,i)=>{const L=r.lines.filter(x=>x.date.slice(0,7)==m),o=run,last=i==ms.length-1;run=+(run+L.reduce((s_,x)=>s_+x.amt,0)).toFixed(2);
+return{m,lines:L,open:o,close:last&&r.close!=null?r.close:run,sdt:last?(r.sdt&&r.sdt.slice(0,7)==m?r.sdt:r.to):ymd(+m.slice(0,4),+m.slice(5,7)-1,31)}})}
+function stGoMonths(){const P=SPR.months,aid=SPR.acc,sm=SPR.src&&S.stm.find(x=>x.id==SPR.src),done=[];let why='';
+if(sm&&SPR.move!==false)put('stm',{...sm,acc:realAcc(aid),month:P[P.length-1].m,from:SPR.from,to:SPR.to});
+closeM();CMBQ=[];
+for(let i=0;i<P.length;i++){const p=P[i];if(S.recs.some(r=>r.acc==aid&&r.end.slice(0,7)>=p.m)){done.push(mLbl(p.m)+' (already)');continue}
+rcMatch(aid,p.lines,p.close,{sdt:p.sdt,open:p.open});
+const a=acc(RCX.acc),end=RCX.end||today(),sb=+RCX.bal,cb=recBal(a)+rcItems(a.id,end).filter(t=>rst(t,a.id).cl).reduce((s_,t)=>s_+dl(t,a.id),0),miss=RCX.st.filter(y=>!y.m).length,diff=+(sb-cb).toFixed(2);
+if(miss||Math.abs(diff)>=0.005){why=miss?miss+' line'+(miss>1?'s are':' is')+' on the statement but not in the app':'difference of '+money(Math.abs(diff))+' with the app';
+CMBQ=P.slice(i+1).map(x=>({acc:aid,lines:x.lines,close:x.close,meta:{sdt:x.sdt,open:x.open},lbl:mLbl(x.m)}));break}
+rcFinish(0);done.push(mLbl(p.m))}
+const stuck=why&&P.find(x=>!done.some(d=>d.startsWith(mLbl(x.m))));
+setTimeout(()=>{if(!stuck)RCX={acc:aid,end:'',bal:'',bank:[]};render();$('#m').innerHTML=`<div><h3>📅 Month by month</h3>${done.length?`<p class="g">✔ ${done.map(esc).join(', ')} reconciled.</p>`:''}${stuck?`<p><b>${mLbl(stuck.m)} needs you:</b> ${esc(why)}.</p><small>What matched is already ticked. Fix it here and tap Finish. ${CMBQ.length?'The next month ('+esc(CMBQ[0].lbl)+') waits at the top of the page.':''}</small>`:'<p>All months done.</p>'}<button class="s" onclick="closeM()">OK</button></div>`;$('#m').className='modal show'},120)}
 let SPL=null;
 /* ===== COMBINED CARD STATEMENTS: one PDF with several cards (e.g. Visa + Mastercard on one Maybank statement) ===== */
 const CARDNO=/(?:\b\d{4}|[Xx*•]{4})[\s-]*(?:[\dXx*•]{4}[\s-]*){2}(\d{4})\b|[Xx*•]{4,}[\s-]*(\d{4})\b|(?:card )?(?:ending|ends with|berakhir dengan)\s*(?:in\s*)?:?\s*(\d{4})\b/i;
@@ -3611,9 +3629,9 @@ if(!r.lines.length)return stMsg(L.length?'No transactions were found in this PDF
 const parts=cardSplit(L);SPL=L;SPR={...r,acc:aid,det,hint,src:stmId||'',move:true};
 if(parts.length){const meta=stParse(L,'card');SPR.multi=parts;SPR.mmeta={sdt:meta.sdt,dueD:meta.dueD,minp:meta.minp,climit:meta.climit,close:meta.close};const h=parts.find(p=>p.acc==hint);if(h)SPR.acc=h.acc;else if(parts[0].acc)SPR.acc=parts[0].acc;
 const g=parts.map(p=>gOne(S.accs.find(a=>a.id==p.acc))||(p.acc&&limGrp(acc(p.acc))&&limGrp(acc(p.acc)).shared?'G:'+limGrp(acc(p.acc)).lead.id:''));SPR.gid=g[0]&&g.every(x=>x==g[0])?g[0]:'';SPR.mode=SPR.gid&&!acc(SPR.gid.slice(2)).gsep?'one':'sep'}
-else{const g=gOne(S.accs.find(a=>a.id==aid));if(g){SPR.acc=g}}
+else{const g=gOne(S.accs.find(a=>a.id==aid));if(g){SPR.acc=g}SPR.months=stMonths(r)}
 stRev()}catch(e){const m=String(e.message||e);setStatus(lastSync,1);stMsg(/password/i.test(m)?'No password entered, so the statement was not read.':'Could not read the statement: '+m)}}
-function stSetAcc(id){const a=acc(id),keep={acc:id,det:SPR.det,hint:SPR.hint,src:SPR.src,move:SPR.move};SPR={...stParse(SPL,isL(a)?'card':'bank'),...keep};stRev()}
+function stSetAcc(id){const a=acc(id),keep={acc:id,det:SPR.det,hint:SPR.hint,src:SPR.src,move:SPR.move};SPR={...stParse(SPL,isL(a)?'card':'bank'),...keep};SPR.months=stMonths(SPR);stRev()}
 let CMBQ=[];
 function stRevM(){if(SPR.mode=='one')return stRevOne();const P=SPR.multi,sm=SPR.src&&S.stm.find(x=>x.id==SPR.src),M=SPR.mmeta||{},cards=S.accs.filter(x=>isL(x)&&stmtOk(x)),
 part=(p,i)=>{const r=p.r,a=p.acc&&acc(p.acc);return`<div class="card"><div class="fl"><b>💳 Card ending ${esc(p.l4)}</b><small>${r.lines.length} lines</small></div>
@@ -3646,8 +3664,8 @@ P.forEach(x=>{const a=x.acc&&S.accs.find(y=>y.id==x.acc);if(a&&a.no4!=x.l4){a.no
 const sm=SPR.src&&S.stm.find(x=>x.id==SPR.src);if(sm&&SPR.move){const main=ids.includes(sm.acc)?sm.acc:ids[0];put('stm',{...sm,acc:main,also:ids.filter(id=>id!=main),month:(SPR.mmeta.sdt||p.r.to||stM(sm)+'-01').slice(0,7),from:'',to:''})}
 const M={...SPR.mmeta,open:p.r.open};CMBQ=all?P.filter((x,j)=>j!=i).map(x=>({acc:x.acc,l4:x.l4,lines:x.r.lines,close:x.r.close,meta:{...SPR.mmeta,open:x.r.open}})):P.filter((x,j)=>j!=i&&x.acc).map(x=>({acc:x.acc,l4:x.l4,lines:x.r.lines,close:x.r.close,meta:{...SPR.mmeta,open:x.r.open},later:1}));
 closeM();rcMatch(p.acc,p.r.lines,p.r.close,M)}
-function stGoNext(k){const q=CMBQ.splice(k||0,1)[0];if(!q)return;rcMatch(q.acc,q.lines,q.close,q.meta)}
-function cmbBanner(){if(!CMBQ.length||!RCX.acc)return'';return CMBQ.map((q,k)=>`<div class="pulse" onclick="stGoNext(${k})"><div class="pm"><div class="pk">Same combined statement</div><div class="pv" style="font-size:18px">💳 ${esc(acc(q.acc).name)} · ${q.lines.length} lines</div><div class="ps">Tap to reconcile this card next ›</div></div></div>`).join('')}
+function stGoNext(k){if(CMBQ[0]&&CMBQ[0].lbl){SPR={acc:CMBQ[0].acc,months:CMBQ.map(q=>({m:'',lines:q.lines,close:q.close,open:q.meta.open,sdt:q.meta.sdt})),move:false};SPR.months.forEach(x=>x.m=x.sdt.slice(0,7));return stGoMonths()}const q=CMBQ.splice(k||0,1)[0];if(!q)return;rcMatch(q.acc,q.lines,q.close,q.meta)}
+function cmbBanner(){if(!CMBQ.length||!RCX.acc)return'';return CMBQ.map((q,k)=>`<div class="pulse" onclick="stGoNext(${k})"><div class="pm"><div class="pk">${q.lbl?'Same statement · next month':'Same combined statement'}</div><div class="pv" style="font-size:18px">${q.lbl?'📅 '+esc(q.lbl):'💳 '+esc(acc(q.acc).name)} · ${q.lines.length} lines</div><div class="ps">Tap to reconcile ${q.lbl?'this month':'this card'} next ›</div></div></div>`).join('')}
 function stGo(){const sm=SPR.src&&S.stm.find(x=>x.id==SPR.src),M={sdt:SPR.sdt,dueD:SPR.dueD,minp:SPR.minp,open:SPR.open,climit:SPR.climit};
 if(sm&&SPR.move&&(sm.acc!=realAcc(SPR.acc)||isG(SPR.acc)||(SPR.sdt&&stM(sm)!=SPR.sdt.slice(0,7))))put('stm',{...sm,acc:realAcc(SPR.acc),also:isG(SPR.acc)?gMem(SPR.acc).filter(id=>id!=realAcc(SPR.acc)):(sm.also||[]),month:(SPR.sdt||SPR.to||stM(sm)+'-01').slice(0,7),from:'',to:''});
 closeM();rcMatch(SPR.acc,SPR.lines,SPR.close,M)}
@@ -3665,8 +3683,9 @@ ${sm&&sm.acc!=SPR.acc?`<label class="fl"><span>Also file this uploaded statement
 ${r.ok?'<small class="g">✔ Every line was read: the lines add up exactly from the opening to the closing balance.</small>':r.open!=null&&r.close!=null?`<small class="r">⚠ The lines add up to ${money(r.exp)}, not ${money(r.close)}. A line may have been missed or read wrongly — check the list against the PDF.</small>`:'<small>The opening or closing balance was not found, so the lines could not be checked. Check them against the PDF.</small>'}
 ${r.sdt||r.dueD||r.minp!=null?`<small>${r.sdt?'Statement date '+fmtD(r.sdt):''}${r.dueD?' · payment due '+fmtD(r.dueD):''}${r.minp!=null?' · minimum '+money(r.minp):''}${r.climit!=null?' · limit '+money(r.climit):''}</small>`:''}
 ${r.guess?`<small class="r">⚠ ${r.guess} line(s) had no + / − sign the reader could work out; they are shown as money out.</small>`:''}
+${r.months&&r.months.length?`<div class="card"><b>📅 This statement covers ${r.months.length} months · ${mLbl(r.months[0].m)} – ${mLbl(r.months[r.months.length-1].m)}</b><br><small>Each month is reconciled on its own, oldest first. Months where every line matches finish by themselves.</small><div class="tw"><table><tr><th>Month<th class="n">Lines<th class="n">Closing</tr>${r.months.map(x=>`<tr><td>${mLbl(x.m)}<td class="n">${x.lines.length}<td class="n">${money(x.close)}`).join('')}</table></div><button onclick="stGoMonths()">Reconcile month by month (${r.months.length})</button></div>`:''}
 <div class="tw" style="max-height:45vh;overflow:auto;margin-top:8px"><table><tr><th>Date<th>Description<th class="n">Amount</tr>${r.lines.map(x=>`<tr><td>${x.date}<td>${esc(x.desc)}<td class="n ${x.amt<0?'r':'g'}">${money(x.amt)}`).join('')}</table></div>
-<button onclick="stGo()">Match ${r.lines.length} lines against ${esc(a.name)}</button><button class="s" onclick="stFlip()">Signs look reversed? Flip all + / −</button><button class="s" onclick="closeM()">Cancel</button>
+<button ${r.months&&r.months.length?'class="s"':''} onclick="stGo()">Match ${r.lines.length} lines against ${esc(a.name)}${r.months&&r.months.length?' as one period':''}</button><button class="s" onclick="stFlip()">Signs look reversed? Flip all + / −</button><button class="s" onclick="closeM()">Cancel</button>
 <small>Nothing is imported. Matching lines are ticked; lines that are only on the statement are listed so you can add them. The file and its password are not stored.</small></div>`;$('#m').className='modal show'}
 function cardHead(a,end){const m=RCX.meta||{},prev=a.stmt?(()=>{const y=+end.slice(0,4),mo=+end.slice(5,7);return dueOn(y,mo-1,+a.stmt)})():lastRec(a.id),from=prev?(()=>{const d=new Date(prev+'T00:00:00');d.setDate(d.getDate()+1);return d.ymd()})():'',
 sdtDay=m.sdt?+m.sdt.slice(8,10):0,dueDay=m.dueD?+m.dueD.slice(8,10):0,dueDate=m.dueD||(a.due?(()=>{let y=+end.slice(0,4),mo=+end.slice(5,7),d=dueOn(y,mo,+a.due);if(d<=end)d=dueOn(y,mo+1,+a.due);return d})():''),
@@ -3709,7 +3728,7 @@ if(!RCX.acc||acc(RCX.acc).name=='?'){const l=recList();
 return`${(()=>{const l=recList(),up=l.filter(a=>{const lr=lastRec(a.id);return lr&&(!a.stmt||lr>=lastStmt(a))}).length,nt=S.rcm.filter(x=>x.rcn).length,last=S.recs.slice().sort((a,b)=>b.end.localeCompare(a.end))[0];
 return`<div class="row3"><div class="card">Up to date<h3 class="${up==l.length&&l.length?'g':''}">${up}/${l.length}</h3></div><div class="card">Reconciled lines<h3>${nt}</h3></div><div class="card">Last<h3 style="font-size:13px">${last?fmtD(last.end):'–'}</h3></div></div>
 <div class="seg"><a class="${RCV!='done'?'on':''}" onclick="RCV='acc';render()">Accounts</a><a class="${RCV=='done'?'on':''}" onclick="RCV='done';render()">✔ Reconciled (${S.recs.length})</a></div>`})()}
-${RCV=='done'?doneHtml():`${(()=>{const q=stTodo(),g=[...new Set(q.map(x=>x.acc))];return q.length?`<h4>📄 Statements to reconcile (${q.length})</h4><button onclick="rcAuto()">⚡ Auto reconcile all</button><small>Reads each statement oldest first and finishes it by itself when every line matches and the difference is 0.00. Anything that does not match is left for you. Or tap Reconcile on one account.</small><div class="card">${g.map(id=>{const l=q.filter(x=>x.acc==id),x=l[0];return`<div class="fl" style="gap:10px;margin:8px 0"><span style="font-size:20px">${lg(acc(id))}</span><div style="flex:1;min-width:0"><b>${esc(acc(id).name)}</b><br><small><a onclick="pv('${fid(x)}')">📄 ${MN[+stM(x).slice(5,7)-1]} ${stM(x).slice(0,4)}</a>${l.length>1?` · then ${l.length-1} more`:''}</small></div><button class="s" style="width:auto;margin:0;padding:8px 12px" onclick="rcGo('${x.id}')">Reconcile ›</button></div>`}).join('')}</div>`:''})()}<h4>Reconcile an account</h4><small>Reconciling checks the app against your bank or card statement line by line, so you know every balance is right. Pick an account.</small>${l.map(a=>{const lr=lastRec(a.id),pend=TX().filter(t=>onA(t,a.id)&&!rst(t,a.id).rcn).length;return`<div class="card fl" style="cursor:pointer" onclick="rcStart('${a.id}','')"><span style="font-size:22px">${lg(a)}</span><div style="flex:1"><b>${esc(a.name)}</b><br><small>${(n=>n?`<b class="g">📄 ${n} statement${n>1?'s':''} waiting</b> · `:'')(stTodo().filter(x=>x.acc==a.id).length)}${lr?'Reconciled to '+lr:'Never reconciled'} · ${pend} not reconciled yet${a.stmt?' · last statement '+lastStmt(a)+(lr&&lr>=lastStmt(a)?' ✔':''):''}</small></div><span>›</span></div>`}).join('')||'<small>Add a bank or card account first.</small>'}`}`}
+${RCV=='done'?doneHtml():`${(()=>{const q=stTodo(),g=[...new Set(q.map(x=>x.acc))];return q.length?`<h4>📄 Statements to reconcile (${q.length})</h4><button onclick="rcAuto()">⚡ Auto reconcile all</button><small>Reads each statement oldest first and finishes it by itself when every line matches and the difference is 0.00. Anything that does not match is left for you. Or tap Reconcile on one account.</small><div class="card">${g.map(id=>{const l=q.filter(x=>x.acc==id),x=l[0];return`<div class="fl" style="gap:10px;margin:8px 0"><span style="font-size:20px">${lg(acc(id))}</span><div style="flex:1;min-width:0"><b>${esc(acc(id).name)}</b><br><small><a onclick="pv('${fid(x)}')">📄 ${x.from&&x.from.slice(0,7)<stM(x)?mLbl(x.from.slice(0,7))+' – ':''}${MN[+stM(x).slice(5,7)-1]} ${stM(x).slice(0,4)}</a>${l.length>1?` · then ${l.length-1} more`:''}</small></div><button class="s" style="width:auto;margin:0;padding:8px 12px" onclick="rcGo('${x.id}')">Reconcile ›</button></div>`}).join('')}</div>`:''})()}<h4>Reconcile an account</h4><small>Reconciling checks the app against your bank or card statement line by line, so you know every balance is right. Pick an account.</small>${l.map(a=>{const lr=lastRec(a.id),pend=TX().filter(t=>onA(t,a.id)&&!rst(t,a.id).rcn).length;return`<div class="card fl" style="cursor:pointer" onclick="rcStart('${a.id}','')"><span style="font-size:22px">${lg(a)}</span><div style="flex:1"><b>${esc(a.name)}</b><br><small>${(n=>n?`<b class="g">📄 ${n} statement${n>1?'s':''} waiting</b> · `:'')(stTodo().filter(x=>x.acc==a.id).length)}${lr?'Reconciled to '+lr:'Never reconciled'} · ${pend} not reconciled yet${a.stmt?' · last statement '+lastStmt(a)+(lr&&lr>=lastStmt(a)?' ✔':''):''}</small></div><span>›</span></div>`}).join('')||'<small>Add a bank or card account first.</small>'}`}`}
 const a=acc(RCX.acc),L=isL(a),end=RCX.end||today(),v=parseFloat(RCX.bal),hasB=!isNaN(v),sb=hasB?(L?-v:v):0,rb=recBal(a),items=rcItems(a.id,end),cl=items.filter(t=>rst(t,a.id).cl),
 cb=rb+cl.reduce((s,t)=>s+dl(t,a.id),0),diff=+(sb-cb).toFixed(2),ok=hasB&&Math.abs(diff)<0.005,unIn=items.filter(t=>!rst(t,a.id).cl&&dl(t,a.id)>0).reduce((s,t)=>s+dl(t,a.id),0),
 unOut=-items.filter(t=>!rst(t,a.id).cl&&dl(t,a.id)<0).reduce((s,t)=>s+dl(t,a.id),0),book=bal(a,end),f=S.stm.find(x=>stFor(x,a.id)&&stM(x)==end.slice(0,7)),
