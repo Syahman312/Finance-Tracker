@@ -339,7 +339,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-18.12',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-18.13',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -2001,7 +2001,7 @@ ${miss.length?`<small>No statement for ${MN[+sm-1]} ${sy}: ${miss.map(a=>esc(a.n
 ${(()=>{const L=stMiss();return L.length?`<h4>📭 Not uploaded yet (${L.reduce((s_,x)=>s_+x.ms.length,0)})</h4><div class="card">${L.map(x=>`<div style="margin:6px 0"><div class="fl"><b>${lg(x.a)} ${esc(x.a.name)}</b><a onclick="if(confirm('Stop listing ${esc(x.a.name).replace(/'/g,'')} here? Use this for accounts that never get a statement.'))put('accs',{...acc('${x.a.id}'),nost:1})"><small>Hide</small></a></div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${x.ms.map(m=>`<a class="chip" onclick="stUpFor('${x.a.id}','${m}')">${mLbl(m)} ⬆</a>`).join('')}</div></div>`).join('')}<small>Tap a month to upload that statement.</small>${S.accs.some(a=>a.nost)?` <a onclick="S.accs.filter(a=>a.nost).forEach(a=>put('accs',{...a,nost:0}))"><small>Show hidden accounts again</small></a>`:''}</div>`:'<small class="g">✔ Every account has its statements uploaded.</small>'})()}
 <h4>Filter</h4><div class="two"><select onchange="sy=this.value;render()">${yOpts(sy,1)}</select><select onchange="sm=this.value;render()">${mOpts(sm,1)}</select></div><select onchange="sa=this.value;render()"><option value="">All accounts</option>${opts(stAcc(),sa,a=>esc(a.name))}</select>
 <h4>Upload bank statement</h4><div class="card"><select id="s_acc">${opts(stAcc(),sa,a=>esc(a.name))}</select><div class="two"><select id="s_m">${mOpts(sm||today().slice(5,7))}</select><select id="s_y">${yOpts(sy||today().slice(0,4))}</select></div>
-<input id="s_files" type="file" multiple accept="application/pdf,image/*,.csv,.xlsx"><button onclick="upStm()">Upload to Google Drive</button><small>PDFs fill in the account and month by themselves, so you can pick many at once. Cash accounts don't need statements.</small></div>
+<input id="s_files" type="file" multiple accept="application/pdf,image/*,.csv,.xlsx" onchange="upStm()"><button onclick="upStm()">Upload to Google Drive</button><small>Pick one or many files. You can set the account and month of each file before it uploads. Cash accounts don't need statements.</small></div>
 <h4>Statements</h4>${[...l].sort((a,b)=>stM(b).localeCompare(stM(a))).map(x=>`<div class="card fl"><a onclick="pv('${fid(x)}')">📄 ${esc(x.name)}</a><a href="${esc(safeUrl(x.link))}" target="_blank" rel="noopener noreferrer">↗</a><small>${x.also&&x.also.length?'🔗 '+esc(stNames(x)):esc(acc(x.acc).name)} · ${MN[+stM(x).slice(5,7)-1]||''} ${stM(x).slice(0,4)}</small>${!canRec(acc(x.acc))?'':stDone(x)?'<small class="g">✔ Reconciled</small>':fid(x)?`<a onclick="rcGo('${x.id}')">Reconcile ›</a>`:`<a onclick="rcStart('${sa&&stFor(x,sa)?sa:x.acc}','${stM(x)}')">Reconcile ›</a>`}<a onclick="stEd('${x.id}')">✏️</a><a onclick="delStm('${x.id}')">🗑</a></div>`).join('')||'<small>No statements for this filter</small>'}`}
 function stEd(id){const x=S.stm.find(y=>y.id==id),m=stM(x);
 $('#m').innerHTML=`<div><h3>Edit statement</h3><small>Name</small><input id="e_n" value="${esc(x.name)}"><small>Account (change it if you picked the wrong one)</small><select id="e_a">${opts(S.accs.filter(a=>a.t!='cash'||a.id==x.acc),x.acc,a=>esc(a.name))}</select>
@@ -4107,20 +4107,24 @@ if(rem.length){try{await trash(rem)}catch(e){}}const ot=S.tx.find(x=>x.id==t.id)
  if(x.fee>0)S.tx.push({id:uid(),u:now(),date:t.date,desc:nm+' fee',amt:-x.fee,tr:0,acc:pa,to:'',cat:kc(/fee|charge|caj/i,feeCat),shop:t.shop,note:'Instalment fee',att:[]});
  S.rec.push({id:uid(),k:'ins',name:nm,ty:bp.t=='card'?'lf':'bn',amt:x.inst,acc:bp.t=='card'?bp.id:$('#bn_pf').value,to:pa,cat:'',shop:'',freq:'m',ev:1,start:f0,end:last,n:N,on:true,auto:bp.t=='card',u:now()})}
 put('tx',t);if(!id&&RCADD&&(t.acc==RCADD.acc||t.to==RCADD.acc)&&tab=='rcn'){mInit();rcSet(t,RCADD.acc,{cl:1});if(RCADD.si!=null&&RCX.st&&RCX.st[RCADD.si]){const k='g'+uid();RCX.st[RCADD.si].m=k;RCX.mt[t.id]=k;RCX.selS=[]}save();setStatus('Added and ticked')}RCADD=null;closeM()}
-async function stDetect(f){try{const lib=await pdfLib(),L=await pdfLines(lib,new Uint8Array(await f.arrayBuffer()),()=>null),parts=cardSplit(L),det=detectAcc(L,''),r=stParse(L,det.id&&isL(acc(det.id))||parts.length?'card':'bank'),end=(r.sdt||r.to||'').slice(0,7);
-return{accs:[...new Set(parts.map(p=>p.acc).filter(Boolean))],det,month:/^20\d\d-\d\d$/.test(end)?end:'',from:r.from&&r.from.slice(0,7)<end?r.from:'',to:r.to}}catch(e){return null}}
-/* each file: read the PDF for its account and month, then upload; all files go up at the same time */
-async function upStm(){const files=[...$('#s_files').files],a=$('#s_acc').value,m=$('#s_m').value,y=$('#s_y').value;if(!files.length||!a)return setStatus('Pick an account and a file');
-let n=0;const tick=()=>setStatus('Uploading '+n+'/'+files.length+'…',1);tick();
-const one=async x=>{let a2=a,also=[],note='';const dt=/pdf$/i.test(x.type||x.name)?await stDetect(x):null,mo=dt&&dt.month||y+'-'+m;
-if(dt&&dt.accs.length>=2){a2=dt.accs.includes(a)?a:dt.accs[0];also=dt.accs.filter(id=>id!=a2);note='combined statement for '+dt.accs.map(id=>acc(id).name).join(' + ')}
-else if(dt&&dt.det.sure&&dt.det.id&&dt.det.id!=a){a2=dt.det.id;note=x.name+' is '+acc(a2).name+"'s statement, so it was filed there"}
-{const g=gOne(S.accs.find(z=>z.id==a2));if(g){const gm=gMem(g),ld=g.slice(2);if(!(dt&&dt.accs.length>=2&&!dt.accs.every(id=>gm.includes(id)))){also=gm.filter(id=>id!=ld);note=x.name+' filed as one statement for '+acc(g).name;a2=ld}}}
-if(dt&&dt.month&&dt.month!=y+'-'+m)note=(note?note+', ':'')+x.name+' dated '+mLbl(dt.from?dt.from.slice(0,7):mo)+(dt.from?' – '+mLbl(mo):'');
-const d2=await path(S.cfg.root,'Statements',safe(acc(a2).name),mo.slice(0,4)),r=await upload(x,d2,safe(`${mo}_${x.name}`));
-S.stm.push({id:uid(),u:now(),fid:r.id,acc:a2,...(also.length?{also}:{}),month:mo,...(dt&&dt.from?{from:dt.from,to:dt.to}:{}),name:x.name,link:r.webViewLink});n++;tick();return note};
-const res=await Promise.allSettled(files.map(one)),bad=res.filter(r=>r.status=='rejected'),notes=res.filter(r=>r.status=='fulfilled'&&r.value).map(r=>r.value);
-if(n)save();setStatus(bad.length?'Upload failed for '+bad.length+' file'+(bad.length>1?'s':'')+': '+String(bad[0].reason&&bad[0].reason.message||bad[0].reason).slice(0,60)+(n?' · '+n+' uploaded':''):'Uploaded '+n+(notes.length?' · '+notes.join(' · '):''))}
+/* pick files, then set the account and month of each one yourself before uploading; nothing is read from the files */
+let UPQ=[];
+function upStm(){const files=[...$('#s_files').files],a=$('#s_acc').value,m=$('#s_m').value,y=$('#s_y').value;if(!files.length)return setStatus('Pick the statement files first');
+UPQ=files.map(f=>({f,acc:a,m,y}));upRev()}
+function upRev(){if(!UPQ.length)return closeM();
+$('#m').innerHTML=`<div style="max-width:640px"><h3>⬆ Upload ${UPQ.length} statement${UPQ.length>1?'s':''}</h3><small>Check the account and month of each file.</small>
+${UPQ.map((q,i)=>`<div class="card"><div class="fl"><b style="overflow-wrap:anywhere">📄 ${esc(q.f.name)}</b><a onclick="UPQ.splice(${i},1);upRev()">✕</a></div>
+<select onchange="UPQ[${i}].acc=this.value">${opts(stAcc(),q.acc,a=>esc(a.name))}</select><div class="two"><select onchange="UPQ[${i}].m=this.value">${mOpts(q.m)}</select><select onchange="UPQ[${i}].y=this.value">${yOpts(q.y)}</select></div></div>`).join('')}
+${UPQ.length>1?`<a onclick="UPQ.forEach(q=>{q.acc=UPQ[0].acc});upRev()"><small>Use the first file's account for all</small></a>`:''}
+<button onclick="upGo()">Upload ${UPQ.length} file${UPQ.length>1?'s':''}</button><button class="s" onclick="closeM()">Cancel</button></div>`;$('#m').className='modal show'}
+async function upGo(){const Q=UPQ.filter(q=>q.acc);if(Q.length<UPQ.length)return setStatus('Pick an account for every file');closeM();
+let n=0;const tick=()=>setStatus('Uploading '+n+'/'+Q.length+'…',1);tick();
+const one=async q=>{let a2=q.acc,also=[];const mo=q.y+'-'+q.m;
+{const g=gOne(S.accs.find(z=>z.id==a2));if(g){also=gMem(g).filter(id=>id!=g.slice(2));a2=g.slice(2)}}
+const d=await path(S.cfg.root,'Statements',safe(acc(a2).name),q.y),r=await upload(q.f,d,safe(`${mo}_${q.f.name}`));
+S.stm.push({id:uid(),u:now(),fid:r.id,acc:a2,...(also.length?{also}:{}),month:mo,name:q.f.name,link:r.webViewLink});n++;tick()};
+const res=await Promise.allSettled(Q.map(one)),bad=res.filter(r=>r.status=='rejected');UPQ=[];if($('#s_files'))$('#s_files').value='';
+if(n)save();setStatus(bad.length?'Upload failed for '+bad.length+' file'+(bad.length>1?'s':'')+': '+String(bad[0].reason&&bad[0].reason.message||bad[0].reason).slice(0,60)+(n?' · '+n+' uploaded':''):'Uploaded '+n)}
 function dl_(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 function exp(){dl_(new Blob([JSON.stringify(ME||S)],{type:'application/json'}),'ledger-'+today()+'.json')}
 // CSV of every transaction, for Excel / Google Sheets / an accountant
