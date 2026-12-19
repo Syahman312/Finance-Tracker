@@ -339,7 +339,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-18.13',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-18.14',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -884,7 +884,7 @@ if(!h){h={id:uid(),name:n,i:'🏷️',color:'#94a3b8',u:now()};S.shops.push(h)}r
 const SU='ledger.sheet',SK='ledger.key',SSN='ledger.sess';
 /* ===== SYNC ===== */
 let LASTERR='';const SCRIPT_V='2026-12-16.2';let oldScript=false;
-async function post(u,body){const ss_=LS.getItem(SSN);if(ss_&&u==LS.getItem(SU))body={...body,sess:ss_};let r;try{r=await fetch(u,{method:'POST',body:JSON.stringify(body)})}catch(e){throw new Error('No connection to the script. Check the internet and that the Web App URL is right.')}
+async function post(u,body){const ss_=LS.getItem(SSN);if(ss_&&u==LS.getItem(SU))body={...body,sess:ss_};let r;const again=['sync','read','check','backups','price'].includes(body.action);for(let a=0;;a++){try{r=await fetch(u,{method:'POST',body:JSON.stringify(body)});break}catch(e){if(!again||a>=2||document.hidden)throw new Error('No connection to the script. Check the internet and that the Web App URL is right.');await new Promise(ok=>setTimeout(ok,a?6000:2000))}}
 const t=await r.text();
 if(/^\s*</.test(t)){if(/accounts\.google\.com|Sign in/i.test(t))throw new Error('The script asked for a Google sign-in. Redeploy it with "Who has access: Anyone".');
 if(/Authorization is required|authorize/i.test(t))throw new Error('The script needs authorising. Open Apps Script, run the "authorize" function, then redeploy.');
@@ -4247,7 +4247,7 @@ document.addEventListener('touchmove',e=>{if(y0==null||(typeof B5D!='undefined'&
 document.addEventListener('touchend',()=>{const el=ind();if(el){el.style.transform='';el.style.opacity=0}if(y0!=null&&pulled>70){haptic(15);toast('Syncing…');pull(1)}y0=null;pulled=0})})();
 let lastPull=0;
 function pull(force){if(!LS.getItem(SU)||RO()||busy||document.hidden)return;if(!force&&Date.now()-lastPull<20000)return;lastPull=Date.now();sync()}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});window.addEventListener('focus',()=>pull());window.addEventListener('pageshow',()=>pull());window.addEventListener('online',()=>pull(1));setInterval(()=>pull(),120000);const nsTick=()=>{if(nsU()&&Date.now()-(+LS.getItem('ledger.ndt')||0)>6e5)nsPull(1)};setInterval(nsTick,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)nsTick()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(pull,1500)});window.addEventListener('focus',()=>setTimeout(pull,1500));window.addEventListener('pageshow',()=>setTimeout(pull,1500));window.addEventListener('online',()=>pull(1));setInterval(()=>pull(),120000);const nsTick=()=>{if(nsU()&&Date.now()-(+LS.getItem('ledger.ndt')||0)>6e5)nsPull(1)};setInterval(nsTick,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)nsTick()});
 let JOIN=null;if(location.hash.startsWith('#join=')){JOIN=spDec(location.hash);try{history.replaceState(null,'',location.pathname)}catch(e){}}
 const ADD0=location.hash=='#add';if(ADD0)setTimeout(()=>{if(!RO())edit()},900);if(location.hash=='#shared')setTimeout(shareIn,900);if(location.hash.startsWith('#txn='))setTimeout(deepLink,900);{const k0=RTI[location.hash.slice(1)];if(k0)tab=k0;else try{history.replaceState({t:tab},'','#'+RT[tab])}catch(e){}}
 // opened from Vault: #txn=ID (record), a:ID (account), f:ID (fixed asset), p:ID (payslip)
