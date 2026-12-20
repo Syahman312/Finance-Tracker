@@ -5,8 +5,9 @@ const CLIENT_ID = '';   // turns on Sign in with Google: paste your Google Clien
 // role: owner (everything), edit (add and change records), view (read only). active FALSE locks that person out at once.
 
 const GARAGE_ID = '';   // paste the ID of Garage's Google Sheet (in its URL, between /d/ and /edit)
-const VERSION = '2026-12-16.2';   // do not edit — lets the app check this script is up to date
-const KEEP_BACKUPS = 60;   // how many daily backups to keep in the "Ledger backups" Drive folder
+const VERSION = '2026-12-20.1';   // do not edit — lets the app check this script is up to date
+const KEEP_BACKUPS = 60;
+const KEYS = ['tx', 'stm', 'cats', 'accs', 'shops', 'bills', 'buds', 'govr', 'fixed', 'rec', 'pay', 'rcm', 'recs', 'goals'];   // every kind of record that syncs: merge, restore and the quick check all use this one list   // how many daily backups to keep in the "Ledger backups" Drive folder
 
 const VIEW_KEY = '';   // optional: a second, read-only key you can share so someone can monitor your ledger
 const WIDGET_KEY = '';   // optional: a key for the phone widget (Scriptable). It can read only the small summary and add new records, nothing else (no reading, changing or deleting records)
@@ -35,7 +36,8 @@ function doPost(e) {
     if (!keyOn && !CLIENT_ID) return out({ error: 'Set CLIENT_ID (for Sign in with Google) or your own secret KEY at the top of the script, then deploy a New version.' });
     // slow down anyone guessing keys: after 30 wrong keys in 10 minutes, every request waits out the 10 minutes
     const C = CacheService.getScriptCache(), bad = +(C.get('bad') || 0);
-    if (bad >= 30) return out({ error: 'Too many wrong keys were tried. Wait 10 minutes, then try again.' });
+    // Sign in with Google passes are long random codes nobody can guess, so only key requests are blocked: a stranger with the link cannot lock your devices out
+    if (bad >= 30 && !req.sess && req.action !== 'signin') return out({ error: 'Too many wrong keys were tried. Wait 10 minutes, then try again.' });
     const wrong = () => { C.put('bad', String(bad + 1), 600); };
     if (req.action === 'read') {   // read-only access for linked ledgers
       const rm = req.sess ? who(req, keyOn) : null;
@@ -91,7 +93,7 @@ function doPost(e) {
     if (req.action && req.action !== 'sync') return out({ error: 'Unknown request: ' + req.action });
     if (!req.data || typeof req.data !== 'object' || !req.data.cfg) return out({ error: 'No ledger data was sent' });
     const P = PropertiesService.getScriptProperties(), rev = +(P.getProperty('rev') || 0);
-    const empty = ['tx', 'stm', 'cats', 'accs', 'shops', 'bills', 'buds', 'govr', 'fixed', 'rec', 'pay', 'rcm', 'recs', 'goals'].every(k => !(req.data[k] || []).length)
+    const empty = KEYS.every(k => !(req.data[k] || []).length)
       && !Object.keys(req.data.del || {}).length && !req.cfgChanged;
     let g = null, gerr = '';
     if (req.garage) { try { g = garage(); } catch (x) { gerr = String(x); } }
@@ -165,6 +167,7 @@ function drive(req, me) {
   if (['get', 'post', 'patch'].indexOf(m) < 0) return { error: 'Not allowed' };
   const id = (u.match(/\/files\/([\w-]{10,})/) || [])[1];
   // members other than the owner may only touch files the ledger already links to
+  if (!id && me.role !== 'owner' && m !== 'post') return { error: 'Not allowed' };   // a search or list would show every file in the owner's Drive
   if (id && me.role !== 'owner' && JSON.stringify(load(SpreadsheetApp.getActiveSpreadsheet()) || {}).indexOf(id) < 0) return { error: 'That file is not linked to your ledger' };
   const o = { method: m, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true };
   if (req.b != null) { o.contentType = req.ct || 'application/json'; o.payload = req.bin ? Utilities.base64Decode(req.b) : req.b; }
@@ -183,7 +186,7 @@ function merge(a, b) {
   if (!a) return b;
   const del = Object.assign({}, a.del || {}); for (const k in (b.del || {})) del[k] = Math.max(del[k] || 0, b.del[k]);
   const ac = a.cfg || {}, bc = b.cfg || {}, r = { cfg: (bc.u || 0) > (ac.u || 0) ? bc : ac, del };
-  for (const k of ['tx', 'stm', 'cats', 'accs', 'shops', 'bills', 'buds', 'govr', 'fixed', 'rec', 'pay', 'rcm', 'recs', 'goals']) {
+  for (const k of KEYS) {
     const m = {}; [].concat(a[k] || [], b[k] || []).forEach(x => { if (!m[x.id] || x.u > m[x.id].u) m[x.id] = x; });
     r[k] = Object.values(m).filter(x => !(del[x.id] >= x.u));
   }
@@ -275,7 +278,7 @@ function restore(req) {
     if (!d || typeof d !== 'object' || !d.cfg || !Array.isArray(d.tx)) return { error: 'That backup is not a ledger file' };
     try { backupNow('before-restore'); } catch (x) {}
     const t = Date.now() + 1000, del = Object.assign({}, d.del || {});
-    ['tx', 'stm', 'cats', 'accs', 'shops', 'bills', 'buds', 'govr', 'fixed', 'rec', 'pay', 'rcm', 'recs', 'goals'].forEach(k => { d[k] = d[k] || []; d[k].forEach(x => { x.u = t; delete del[x.id]; }); });
+    KEYS.forEach(k => { d[k] = d[k] || []; d[k].forEach(x => { x.u = t; delete del[x.id]; }); });
     d.del = del; d.cfg.u = t;
     const ss = SpreadsheetApp.getActiveSpreadsheet(), P = PropertiesService.getScriptProperties();
     store(ss, d); view(ss, d);
@@ -298,7 +301,8 @@ function checkFiles(ids) {
 function writeLog(list) {
   const s = sheet(SpreadsheetApp.getActiveSpreadsheet(), 'Log');
   if (!s.getLastRow()) { s.appendRow(['Time', 'Device', 'App version', 'Area', 'What happened', 'Details']); s.setFrozenRows(1); }
-  list.slice(0, 50).forEach(x => s.appendRow([new Date(+x.t || Date.now()), String(x.dev || '').slice(0, 60), String(x.v || ''), String(x.a || ''), String(x.m || '').slice(0, 300), String(x.d || '').slice(0, 500)]));
+  const rows = list.slice(0, 50).map(x => [new Date(+x.t || Date.now()), String(x.dev || '').slice(0, 60), String(x.v || ''), String(x.a || ''), String(x.m || '').slice(0, 300), String(x.d || '').slice(0, 500)]);
+  if (rows.length) s.getRange(s.getLastRow() + 1, 1, rows.length, 6).setValues(rows);
   const n = s.getLastRow(); if (n > 2001) s.deleteRows(2, n - 2001);
 }
 

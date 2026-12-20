@@ -339,7 +339,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-20.2',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-20.3',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -742,7 +742,9 @@ function bspent(b,m){let f,t;if(b.per=='y'){f=m.slice(0,4)+'-01-01';t=m.slice(0,
 const hit=x=>(!b.cats.length||b.cats.includes(x.cat)||b.cats.includes(mainOf(x.cat)))&&(!b.shops.length||b.shops.includes(x.shop));
 const k_='#ex'+f+'|'+t,E=DUEC[k_]||(DUEC[k_]=TX().filter(x=>x.amt<0&&!x.tr&&!x.set&&inR(x.date,f,t)&&!isTax(x)));return E.filter(hit).reduce((s,x)=>s-x.amt,0)+(b.shops.length?0:S.bills.filter(x=>x.k=='ap'&&inR(x.date,f,t)&&hit(x)).reduce((s,x)=>s+x.amt,0))}
 const RO=()=>!!ME,links=()=>{try{return JSON.parse(LS.getItem('ledger.links')||'[]')}catch(e){return[]}};
-function norm(d){['tx','stm','cats','accs','shops','bills','buds','govr','fixed','rec','pay','rcm','recs','goals'].forEach(k=>d[k]=d[k]||[]);d.del=d.del||{};d.cfg=d.cfg||{name:'Ledger',cur:'RM',accent:'#4f8cff',theme:'neon'};
+/* every kind of record that syncs; the Google script has the same list (KEYS) */
+const SKEYS=['tx','stm','cats','accs','shops','bills','buds','govr','fixed','rec','pay','rcm','recs','goals'];
+function norm(d){SKEYS.forEach(k=>d[k]=d[k]||[]);d.del=d.del||{};d.cfg=d.cfg||{name:'Ledger',cur:'RM',accent:'#4f8cff',theme:'neon'};
 d.cats.forEach(c=>{if(!c.ty)c.ty=(c.id=='c6'||/salary|income|bonus|interest|dividend|refund/i.test(c.name))?'i':'e'});return d}
 async function sw(id){if(!id){if(ME){S=ME;ME=null}view='';tab='ov';render();return}
 const l=links().find(x=>x.id==id);if(!l)return;setStatus('Loading '+l.name+'…');let d=null;
@@ -833,7 +835,7 @@ else if(k=='i')o[k]=v.replace(/[<>"'`&\\]/g,'').slice(0,24);
 else if(strict)o[k]=fx(v)}};
 walk(d,0);return d}
 function merge(r){clean(r);const del={...S.del};for(const k in r.del||{})del[k]=Math.max(del[k]||0,r.del[k]);
-for(const k of['tx','stm','cats','accs','shops','bills','buds','govr','fixed','rec','pay','rcm','recs','goals']){const m=new Map();for(const x of[...S[k],...(r[k]||[])]){const o=m.get(x.id);if(!o||x.u>o.u)m.set(x.id,x)}S[k]=[...m.values()].filter(x=>!(del[x.id]>=x.u))}
+for(const k of SKEYS){const m=new Map();for(const x of[...S[k],...(r[k]||[])]){const o=m.get(x.id);if(!o||x.u>o.u)m.set(x.id,x)}S[k]=[...m.values()].filter(x=>!(del[x.id]>=x.u))}
 S.del=del;if(r.cfg&&(r.cfg.u||0)>(S.cfg.u||0))S.cfg=r.cfg;fixOrph()}
 
 /* ---------- Google Drive ---------- */
@@ -885,7 +887,7 @@ function shopId(){const n=($('#f_shop').value||'').trim();if(!n)return'';let h=S
 if(!h){h={id:uid(),name:n,i:'🏷️',color:'#94a3b8',u:now()};S.shops.push(h)}return h.id}
 const SU='ledger.sheet',SK='ledger.key',SSN='ledger.sess';
 /* ===== SYNC ===== */
-let LASTERR='';const SCRIPT_V='2026-12-16.2';let oldScript=false;
+let LASTERR='';const SCRIPT_V='2026-12-20.1';let oldScript=false;
 async function post(u,body){const ss_=LS.getItem(SSN);if(ss_&&u==LS.getItem(SU))body={...body,sess:ss_};let r;try{r=await fetch(u,{method:'POST',body:JSON.stringify(body)})}catch(e){throw new Error('No connection to the script. Check the internet and that the Web App URL is right.')}
 const t=await r.text();
 if(/^\s*</.test(t)){if(/accounts\.google\.com|Sign in/i.test(t))throw new Error('The script asked for a Google sign-in. Redeploy it with "Who has access: Anyone".');
@@ -895,7 +897,6 @@ if(/moved|TEMPORARILY|not found|404/i.test(t))throw new Error('That Web App URL 
 throw new Error('The script replied with a web page instead of data. Redeploy it: Execute as Me, Who has access Anyone.')}
 let j;try{j=JSON.parse(t)}catch(e){throw new Error('The script replied with something unreadable: '+t.slice(0,80))}
 if(j.error){if(j.signin&&body.sess){LS.removeItem(SSN);LS.removeItem('ledger.me')}throw new Error(String(j.error).slice(0,160))}return j}
-const SKEYS=['tx','stm','cats','accs','shops','bills','buds','govr','fixed','rec','pay','rcm','recs','goals'];
 const unsentLog=()=>{const t=+(LS.getItem('ledger.logsent')||0);return logs().filter(x=>x.t>t).slice(-50)};
 const scriptReq=async(action,extra)=>{const u=LS.getItem(SU);if(!u)throw new Error('Set up Google Sheet sync first (Settings › Google Sheet sync)');
 try{return await post(u,{key:LS.getItem(SK)||'',action,...(extra||{})})}catch(e){if(/Unknown request/i.test(e.message))throw new Error('Your Google script is older than the app. Paste the new ledger-sync.gs and deploy a New version.');throw e}};
@@ -2331,7 +2332,7 @@ document.addEventListener('click',e=>{if(OVM&&e.target.closest('.ovsw')){e.stopP
 const IVT={fd:'🏦 Fixed deposits',shares:'📈 Shares',crypto:'🪙 Crypto',asnb:'🇲🇾 ASNB',ut:'📊 Unit trusts',prs:'🧓 PRS',robo:'🤖 Robo-advisors',mmf:'💧 Money market',th:'🕋 Tabung Haji',sspn:'🎓 SSPN',kwsp:'🏛️ KWSP (EPF)',gold:'🥇 Gold',metal:'🥈 Silver & other metals',invest:'💼 Other investments'},PPT=['asnb','ut','prs'];
 function invList(L){if(!L.length)return'<small>No accounts here yet</small>';const R=L.map(a=>{const mv=mval(a),b=bal(a);return{a,b,mv,v:mv!=null?mv:b}}),tot=R.reduce((s,x)=>s+x.v,0);
 return`<div class="card ivh"><h2>${money(tot)}</h2><small style="opacity:.75">${L.length} holding${L.length>1?'s':''}</small></div><div class="tgw">${GRP.inv.filter(t=>R.some(x=>x.a.t==t)).map(t=>{const G=R.filter(x=>x.a.t==t);return`<div><h4 class="fl"><span>${IVT[t]} · ${G.length}</span><span>${money(G.reduce((s,x)=>s+x.v,0))}</span></h4>`+wStack(G.map(({a,b,mv,v})=>({id:a.id,lg:lg(a),name:a.name,col:wCol(a,hCol(a.name)),amt:wAmt(v),tap:`acSheet('${a.id}')`,
-body:`<small style="opacity:.75">${a.u?'Updated '+fmtD(new Date(a.u).toISOString().slice(0,10)):esc(atN(a))}${a.pp?' · '+(a.pp=='fixed'?'Fixed price':'Variable price'):''}${a.plat?' · '+esc(a.plat):''}</small><div class="wbal">${wAmt(v)}</div>${(a.kw||[]).some(x=>x)?`<div class="fl" style="margin-top:12px">${['Persaraan','Sejahtera','Fleksibel'].map((n,i)=>`<div><small style="opacity:.7">${n}</small><br><b>${money(a.kw[i]||0)}</b></div>`).join('')}</div>`:''}${mv!=null&&Math.abs(mv-b)>0.005?`<div class="fl" style="margin-top:12px"><div><small style="opacity:.7">Cost</small><br><b>${money(b)}</b></div><div style="text-align:right"><small style="opacity:.7">${mv<b?'Loss':'Gain'}</small><br><b>${money(Math.abs(mv-b))}</b></div></div>`:''}<small style="opacity:.6;display:block;margin-top:10px">Tap for records, update value and more ›</small>`})),'inv-'+t)+'</div>'}).join('')}</div>`}
+body:`<small style="opacity:.75">${a.u?'Updated '+fmtD(new Date(a.u).ymd()):esc(atN(a))}${a.pp?' · '+(a.pp=='fixed'?'Fixed price':'Variable price'):''}${a.plat?' · '+esc(a.plat):''}</small><div class="wbal">${wAmt(v)}</div>${(a.kw||[]).some(x=>x)?`<div class="fl" style="margin-top:12px">${['Persaraan','Sejahtera','Fleksibel'].map((n,i)=>`<div><small style="opacity:.7">${n}</small><br><b>${money(a.kw[i]||0)}</b></div>`).join('')}</div>`:''}${mv!=null&&Math.abs(mv-b)>0.005?`<div class="fl" style="margin-top:12px"><div><small style="opacity:.7">Cost</small><br><b>${money(b)}</b></div><div style="text-align:right"><small style="opacity:.7">${mv<b?'Loss':'Gain'}</small><br><b>${money(Math.abs(mv-b))}</b></div></div>`:''}<small style="opacity:.6;display:block;margin-top:10px">Tap for records, update value and more ›</small>`})),'inv-'+t)+'</div>'}).join('')}</div>`}
 const fxNBV=d=>{const dd=d||today();return S.fixed.filter(x=>x.date<=dd&&live(x,dd)).reduce((a,x)=>a+x.cost-accDep(x,dd),0)};
 function acm(){if(cvOn())return cplView();const as=S.accs,gp=S.cfg.gp||0,nbv=fxNBV(),ta=as.filter(a=>!isL(a)).reduce((x,a)=>x+bal(a),0)+nbv,tl=-as.filter(isL).reduce((x,a)=>x+bal(a),0),iv=as.filter(a=>grp(a)=='inv'&&mval(a)!=null),vv=iv.reduce((x,a)=>x+mval(a),0),vc=iv.reduce((x,a)=>x+bal(a),0);
 const seg=`<div class="seg">${Object.keys(GN).map(g=>`<a class="${ag==g?'on':''}" onclick="ag='${g}';render()">${GN[g]} (${as.filter(a=>grp(a)==g).length})</a>`).join('')}<a class="${ag=='fx'?'on':''}" onclick="ag='fx';render()">Fixed assets (${S.fixed.length})</a></div>`;let body;
