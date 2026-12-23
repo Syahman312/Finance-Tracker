@@ -7,6 +7,8 @@ const WAIT = 3000;   // how long to wait for the network before showing the save
 // the PDF reader is a fixed, versioned file, so it is safe to keep and lets statement import work offline.
 // Must match PDFJS in index.html.
 const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
+// QR reader and drawer (account QR upload): fixed versions too. Must match qrVec in index.html.
+const LIBS = [PDFJS, 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/', 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/'];
 
 // If the download fails the install fails too, so the previous working version stays in charge
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
@@ -25,7 +27,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (r.method !== 'GET') return;
-  if (r.url.startsWith(PDFJS)) {   // saved copy first; the version never changes
+  if (LIBS.some(p => r.url.startsWith(p))) {   // saved copy first; the version never changes
     e.respondWith(caches.match(r).then(m => m || fetch(r).then(res => {
       if (res.ok || res.type === 'opaque') { const cp = res.clone(); e.waitUntil(caches.open(C).then(c => c.put(r, cp))); }
       return res;
