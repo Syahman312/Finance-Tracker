@@ -310,9 +310,14 @@ function writeLog(list) {
 function garageTx(d) {
   if (!GARAGE_ID) return [];
   const ov = {}; (d.govr || []).forEach(o => ov[o.id] = o);
-  const cfg = d.cfg || {}, acc0 = cfg.gAcc || ((d.accs || [])[0] || {}).id;
-  return garage().filter(i => i.date && +i.cost > 0 && i.kind != 'car').map(i => {
-    const o = ov['g:' + i.id]; if (o && o.h) return null; const f = (o && o.f) || {};
-    return { acc: f.acc || acc0, amt: f.amt != null ? f.amt : -Math.abs(+i.cost) };
+  // same rules as the app's gtBuild/gAccFor: import off/from a date, skipped entries, entries already typed in by hand, shop rules, fuel/service accounts
+  const cfg = d.cfg || {}, md = cfg.gMode || 'off', fr = cfg.gFrom || '', gx = cfg.gx || [], accs = d.accs || [];
+  if (md == 'off') return [];
+  const man = new Set((d.tx || []).filter(x => x.gst).map(x => x.gst)), ok = id => id && accs.some(a => a.id == id);
+  const accFor = (f, txt) => { txt = String(txt || '').toLowerCase(); const r = (cfg.gRules || []).find(x => x.m && txt.includes(x.m) && ok(x.a)); if (r) return r.a; const t = f ? cfg.gAccF : cfg.gAccS; return ok(t) ? t : ok(cfg.gAcc) ? cfg.gAcc : (accs[0] || {}).id; };
+  return garage().filter(i => i.date && +i.cost > 0 && i.kind != 'car' && (md != 'from' || String(i.date).slice(0, 10) >= fr) && !man.has(i.id) && !gx.includes(i.id)).map(i => {
+    const o = ov['g:' + i.id]; if (o && o.h) return null; const f = (o && o.f) || {}, fu = /fuel|petrol|refuel/i.test(i.kind);
+    const what = fu ? [i.brand, i.place].filter(Boolean).join(' ') : [].concat(i.item || i.name || '').map(x => typeof x == 'object' ? (x.name || x.item || '') : x).filter(Boolean).join(', ');
+    return { acc: f.acc || accFor(fu, [i.shop, i.brand, i.place, what].filter(Boolean).join(' ')), amt: f.amt != null ? f.amt : -Math.abs(+i.cost) };
   }).filter(Boolean);
 }
