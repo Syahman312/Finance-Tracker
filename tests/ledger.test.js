@@ -81,3 +81,15 @@ test('phone merge and Google script merge agree: newest edit wins, deletes stick
   assert.strictEqual(server.cfg.name, 'phone'); assert.strictEqual(A.S.cfg.name, 'phone');
   eq(A.S.del, server.del);
 });
+
+test('Accounts tab counts Garage costs by the same rules as the app', () => {
+  const g = vm.createContext({});
+  const src = fs.readFileSync(path.join(root, 'apps-script/ledger-sync.gs'), 'utf8').replace(/const GARAGE_ID = '[^']*';/, "const GARAGE_ID = 'x';");
+  vm.runInContext(src + '\nthis.garageTx = garageTx; this.setG = l => { garage = () => l; };', g);
+  g.setG([{ id: 'a', kind: 'fuel', date: '2026-01-05', cost: 50, brand: 'Shell' }, { id: 'b', kind: 'log', date: '2026-02-01', cost: 300, shop: 'Perodua' },
+    { id: 'c', kind: 'log', date: '2025-12-01', cost: 900 }, { id: 'd', kind: 'exp', date: '2026-03-01', cost: 10 }, { id: 'e', kind: 'log', date: '2026-03-02', cost: 70 }]);
+  const d = { accs: [{ id: 'm' }, { id: 'tng' }, { id: 'card' }], tx: [{ id: 't', gst: 'e' }], govr: [], cfg: { gAcc: 'm', gAccF: 'tng', gRules: [{ m: 'perodua', a: 'card' }], gx: ['d'] } };
+  eq(g.garageTx(d), [], 'import off: nothing counted');
+  d.cfg.gMode = 'from'; d.cfg.gFrom = '2026-01-01';
+  eq(g.garageTx(d), [{ acc: 'tng', amt: -50 }, { acc: 'card', amt: -300 }], 'before the start date, skipped and typed-in entries are left out');
+});
