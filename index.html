@@ -343,7 +343,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-27.1',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-27.2',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -840,7 +840,9 @@ else if(strict)o[k]=fx(v)}};
 walk(d,0);return d}
 function merge(r){clean(r);const del={...S.del};for(const k in r.del||{})del[k]=Math.max(del[k]||0,r.del[k]);
 for(const k of SKEYS){const m=new Map();for(const x of[...S[k],...(r[k]||[])]){const o=m.get(x.id);if(!o||x.u>o.u)m.set(x.id,x)}S[k]=[...m.values()].filter(x=>!(del[x.id]>=x.u))}
-S.del=del;if(r.cfg&&(r.cfg.u||0)>(S.cfg.u||0))S.cfg=r.cfg;fixOrph()}
+S.del=del;if(r.cfg)S.cfg=cfgMerge(S.cfg,r.cfg);fixOrph()}
+/* settings merge key by key: a device with an older copy (missing newer keys like Garage costs) must not wipe them. If this device holds keys the other lacks, it is marked newer so it sends them back */
+function cfgMerge(L,R){L=L||{};const nw=(R.u||0)>(L.u||0),c=nw?{...L,...R}:{...R,...L};if(Object.keys(L).some(k=>!(k in R)))c.u=Math.max(now(),(R.u||0)+1,L.u||0);return c}
 
 /* ---------- Google Drive ---------- */
 function auth(){return new Promise((res,rej)=>{const id=LS.getItem(CID);

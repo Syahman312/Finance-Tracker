@@ -5,7 +5,7 @@ const CLIENT_ID = '';   // turns on Sign in with Google: paste your Google Clien
 // role: owner (everything), edit (add and change records), view (read only). active FALSE locks that person out at once.
 
 const GARAGE_ID = '';   // paste the ID of Garage's Google Sheet (in its URL, between /d/ and /edit)
-const VERSION = '2026-12-20.1';   // do not edit — lets the app check this script is up to date
+const VERSION = '2026-12-27.1';   // do not edit — lets the app check this script is up to date
 const KEEP_BACKUPS = 60;
 const KEYS = ['tx', 'stm', 'cats', 'accs', 'shops', 'bills', 'buds', 'govr', 'fixed', 'rec', 'pay', 'rcm', 'recs', 'goals'];   // every kind of record that syncs: merge, restore and the quick check all use this one list   // how many daily backups to keep in the "Ledger backups" Drive folder
 
@@ -185,7 +185,7 @@ function store(ss, d) { const s = sheet(ss, '_data'), j = JSON.stringify(d), row
 function merge(a, b) {
   if (!a) return b;
   const del = Object.assign({}, a.del || {}); for (const k in (b.del || {})) del[k] = Math.max(del[k] || 0, b.del[k]);
-  const ac = a.cfg || {}, bc = b.cfg || {}, r = { cfg: (bc.u || 0) > (ac.u || 0) ? bc : ac, del };
+  const ac = a.cfg || {}, bc = b.cfg || {}, r = { cfg: (bc.u || 0) > (ac.u || 0) ? Object.assign({}, ac, bc) : Object.assign({}, bc, ac), del };   // key by key, so an older device cannot wipe newer settings
   for (const k of KEYS) {
     const m = {}; [].concat(a[k] || [], b[k] || []).forEach(x => { if (!m[x.id] || x.u > m[x.id].u) m[x.id] = x; });
     r[k] = Object.values(m).filter(x => !(del[x.id] >= x.u));

@@ -24,8 +24,8 @@ vm.runInContext([
   line(/const MONS=\{[^}]*\};/),
   line(/const ymd=\(y,m,d\)=>\{[^\n]*?return x\.ymd\(\)\};/),
   line(/const SKEYS=\[[^\]]*\];/),
-  'var S; const clean = x => x, fixOrph = () => {};',
-  fn('stParse'), fn('stMonths'), fn('merge'),
+  'var S; const clean = x => x, fixOrph = () => {}, now = () => Date.now();',
+  fn('stParse'), fn('stMonths'), fn('merge'), fn('cfgMerge'),
   'this.api = { stParse, stMonths, merge, set S(v) { S = v }, get S() { return S } };'
 ].join('\n'), ctx);
 const A = ctx.api;
@@ -80,4 +80,11 @@ test('phone merge and Google script merge agree: newest edit wins, deletes stick
   eq(ids(A.S), ids(server));
   assert.strictEqual(server.cfg.name, 'phone'); assert.strictEqual(A.S.cfg.name, 'phone');
   eq(A.S.del, server.del);
+  // a device with an older settings copy (no Garage setting) saves later: the Garage setting must survive on both sides
+  const full = { u: 100, gMode: 'all', theme: 'neon' }, stale = { u: 200, theme: 'red' };
+  const sv = g.merge({ ...base(), cfg: full }, { ...base(), cfg: stale }).cfg;
+  assert.strictEqual(sv.gMode, 'all'); assert.strictEqual(sv.theme, 'red');
+  A.S = { ...base(), cfg: { ...full } }; A.merge({ ...base(), cfg: stale });
+  assert.strictEqual(A.S.cfg.gMode, 'all'); assert.strictEqual(A.S.cfg.theme, 'red');
+  assert.ok(A.S.cfg.u > 200, 'the phone marks its settings newer so it sends the Garage setting back');
 });
