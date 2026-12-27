@@ -376,7 +376,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-27.5',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-27.6',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -1004,7 +1004,7 @@ function render(){S.accs.sort((a,b)=>(a.ord??1e9)-(b.ord??1e9));MV=MODE!='a'&&S.
 const SA=S.accs,SF=S.fixed,SR=S.rec,SB=S.bills;ALLA=SA;S.accs=SA.filter(inMode);S.fixed=SF.filter(x=>inMode(acc(x.acc)));S.rec=SR.filter(r=>inMode(acc(r.acc))||r.to&&inMode(acc(r.to)));if(MODE=='p')S.bills=[];
 try{render_()}finally{S.accs=SA;S.fixed=SF;S.rec=SR;S.bills=SB;ALLA=null;MV=false;txDirty()}}
 /* bottom bar groups: Records = Daily + Register, Plan = Budget + Savings + Recurring, everything else lives under More */
-const NGR={dy:'r',tx:'r',bd:'p',sv:'p',rc:'p',ov:'h'},NG=k=>NGR[k]||'m',SEGS={r:[['dy','Daily'],['tx','All records']],p:[['bd','Budget'],['sv','Savings'],['rc','Recurring']]};let NAVR='dy',NAVP='bd';
+const NGR={dy:'r',tx:'r',ac:'r',bd:'p',sv:'p',rc:'p',ov:'h'},NG=k=>NGR[k]||'m',SEGS={r:[['ac','Accounts'],['dy','Daily'],['tx','All records']],p:[['bd','Budget'],['sv','Savings'],['rc','Recurring']]};let NAVR='ac',NAVP='bd';
 const segBar=k=>{const g=SEGS[NGR[k]];return g&&k!='ov'?`<div class="seg" role="tablist">${g.map(([t,n])=>`<a role="tab" aria-selected="${t==k}" class="${t==k?'on':''}" onclick="go('${t}')">${n}</a>`).join('')}</div>`:''};
 function render_(){if(NGR[tab]=='r')NAVR=tab;if(NGR[tab]=='p')NAVP=tab;
 // commit a field being typed in first: removing it would fire its change handler (and another render) part-way through this one
@@ -1780,7 +1780,7 @@ ${c.inc>0?`<div class="fl dsr-l"><span>Room for new instalments within ${b.lo}%<
 <h4>DSR guide</h4><div class="card">${DSRB.map(x=>`<div class="fl dsr-g ${c.inc>0&&x===b?'on':''}"><span>${x.n}</span><b>${x.g}</b></div>`).join('')}<small>The DSR range with a high chance of loan approval for each net income range.</small></div>
 ${det('dsrtip','💡 How to fill this in',`<small>• Joint mortgage: tick "Joint loan" or key in your half. E.g. RM2,300 a month in two names → RM1,150.<br>• Card instalments (EPP, FPP, QuickCash, balance transfer) are listed in your CCRIS report under Instalment. Key in the monthly amount.<br>• Normal card spending: key in the outstanding balance from your CCRIS report. E.g. RM4,996 → minimum payment RM249.80.<br>• Your DSR is your total monthly commitments divided by your net income.</small>`)}`}
 /* ===== SWIPE BETWEEN TABS: on a phone or tablet, slide left for the next tab and right for the previous one ===== */
-const SWT=['ov','dy','tx','bd','sv','rc','more'];let SWDIR=0;
+const SWT=['ov','ac','dy','tx','bd','sv','rc','more'];let SWDIR=0;
 (()=>{let x0=0,y0=0,t0=0,mode=null,m=null;
 // swipes that start on something that already scrolls or drags sideways, or on a control, are left alone
 const skip=el=>{if(!el||!el.closest)return false;if(el.closest('.chw svg,.stk .sb,.ovsw,nav,.modal,[data-noswipe]'))return true;
