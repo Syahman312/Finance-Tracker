@@ -376,7 +376,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-30.1',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2026-12-30.2',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -926,7 +926,7 @@ function shopId(){const n=($('#f_shop').value||'').trim();if(!n)return'';let h=S
 if(!h){h={id:uid(),name:n,i:'🏷️',color:'#94a3b8',u:now()};S.shops.push(h)}return h.id}
 const SU='ledger.sheet',SK='ledger.key',SSN='ledger.sess';
 /* ===== SYNC ===== */
-let LASTERR='';const SCRIPT_V='2026-12-20.1';let oldScript=false;
+let LASTERR='';const SCRIPT_V='2026-12-30.1';let oldScript=false;
 async function post(u,body){const ss_=LS.getItem(SSN);if(ss_&&u==LS.getItem(SU))body={...body,sess:ss_};let r;try{r=await fetch(u,{method:'POST',body:JSON.stringify(body)})}catch(e){throw new Error('No connection to the script. Check the internet and that the Web App URL is right.')}
 const t=await r.text();
 if(/^\s*</.test(t)){if(/accounts\.google\.com|Sign in/i.test(t))throw new Error('The script asked for a Google sign-in. Redeploy it with "Who has access: Anyone".');
@@ -2281,10 +2281,10 @@ if(m=='fixed')amt=a.pay||0;else if(m=='full'||m=='min'){const b=Math.max(0,-bal(
 const p=paidIn(a,m=='fixed'||!a.stmt?P:c,D);return{amt:+amt.toFixed(2),p,stmt:c,sb:m=='fixed'?null:Math.max(0,-bal(a,c))}}
 let DUEC={};
 function dueInfo(a){const k_=a.id+'|'+today();return k_ in DUEC?DUEC[k_]:(DUEC[k_]=dueInfo_(a))}
-function dueInfo_(a){if(!isL(a)||!a.due||!pmOf(a)||(a.lend&&a.lend<today()))return null;const t=today(),y=+t.slice(0,4),m=+t.slice(5,7),d=+a.due,thisD=dueOn(y,m,d),prevD=dueOn(y,m-1,d),nextD=dueOn(y,m+1,d),dd=x=>Math.round((new Date(x)-new Date(t))/864e5);
-let D=thisD,P=prevD,r=cyc(a,D,P);
+function dueInfo_(a){if(!isL(a)||!a.due||!pmOf(a)||(a.lend&&a.lend<today()))return null;/* nothing is due before the loan starts (Started on date) */if(a.dAct&&dueOn(+today().slice(0,4),+today().slice(5,7)+1,+a.due)<a.dAct)return null;const t=today(),y=+t.slice(0,4),m=+t.slice(5,7),d=+a.due,thisD=dueOn(y,m,d),prevD=dueOn(y,m-1,d),nextD=dueOn(y,m+1,d),dd=x=>Math.round((new Date(x)-new Date(t))/864e5);
+let D=thisD,P=prevD,r=cyc(a,D,P),pre=0;
 if(t>thisD){const late=cyc(a,thisD,prevD),need=Math.max(0,late.amt-late.p),extra=paidIn(a,thisD,t);
-if(late.amt<=0.005||extra+0.005>=need){D=nextD;P=thisD;r=cyc(a,D,P);if(pmOf(a)=='fixed'||!a.stmt)r.p=+Math.max(0,r.p-need).toFixed(2)}
+if(late.amt<=0.005||extra+0.005>=need||(pre=a.dAct&&thisD<a.dAct)){D=nextD;P=thisD;r=cyc(a,D,P);if(!pre&&(pmOf(a)=='fixed'||!a.stmt))r.p=+Math.max(0,r.p-need).toFixed(2)}
 else return{date:thisD,amt:+(need-extra).toFixed(2),full:late.amt,paid:+(late.p+extra).toFixed(2),status:'overdue',days:-dd(thisD),stmt:late.stmt,sb:late.sb}}
 const days=dd(D),done=r.amt<=0.005||r.p+0.005>=r.amt;return{date:D,amt:done?0:+(r.amt-r.p).toFixed(2),full:r.amt,paid:r.p,status:done?'paid':days<=7?'soon':'due',days,stmt:r.stmt,sb:r.sb,future:r.sb!=null&&r.stmt>t}}
 function repAmt(a){if(!isL(a)||(a.lend&&a.lend<today()))return 0;const m=pmOf(a);if(m=='fixed')return a.pay||0;if(m!='full'&&m!='min')return 0;

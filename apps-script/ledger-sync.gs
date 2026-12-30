@@ -5,7 +5,7 @@ const CLIENT_ID = '';   // turns on Sign in with Google: paste your Google Clien
 // role: owner (everything), edit (add and change records), view (read only). active FALSE locks that person out at once.
 
 const GARAGE_ID = '';   // paste the ID of Garage's Google Sheet (in its URL, between /d/ and /edit)
-const VERSION = '2026-12-27.1';   // do not edit — lets the app check this script is up to date
+const VERSION = '2026-12-30.1';   // do not edit — lets the app check this script is up to date
 const KEEP_BACKUPS = 60;
 const KEYS = ['tx', 'stm', 'cats', 'accs', 'shops', 'bills', 'buds', 'govr', 'fixed', 'rec', 'pay', 'rcm', 'recs', 'goals'];   // every kind of record that syncs: merge, restore and the quick check all use this one list   // how many daily backups to keep in the "Ledger backups" Drive folder
 
@@ -108,17 +108,18 @@ function doPost(e) {
     if (!lock.tryLock(25000)) { lock = null; return out({ error: 'Another device is syncing right now. It will try again by itself in a moment.', busy: true }); }
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     let merged = load(ss), nrev = +(P.getProperty('rev') || 0);
+    const upToDate = !!req.since && +req.since === nrev;   // this device already had everything: no need to send the whole ledger back
     if (!merged && !req.full) return out({ resend: true, rev: nrev, v: VERSION });   // the Sheet is empty: the app must send everything, not just recent changes
     if (!empty || !merged) {
       const before = merged ? JSON.stringify(merged) : '';
       merged = merge(merged, req.data);
-      if (JSON.stringify(merged) !== before) { store(ss, merged); nrev++; P.setProperty('rev', String(nrev)); if (req.part !== 'more') view(ss, merged); }   // only a real change counts
+      if (JSON.stringify(merged) !== before) { store(ss, merged); nrev++; P.setProperty('rev', String(nrev)); if (req.part !== 'more' && Date.now() - (+P.getProperty('vt') || 0) > 600000) { view(ss, merged); P.setProperty('vt', String(Date.now())); } }   // the readable tabs are rebuilt at most every 10 minutes: rewriting thousands of rows made every sync slow   // only a real change counts
     }
     if (req.part === 'more') return out({ ok: true, rev: nrev, v: VERSION, ep: ep });   // more pieces of this upload are coming
     // a backup once a day, even if the daily timer was never switched on
     if (Date.now() - lbk > 20 * 3600 * 1000) { try { backupNow('auto', merged); } catch (x) {} }
     if (g === null) { try { g = garage(); } catch (x) { gerr = String(x); } }
-    return out({ data: merged, rev: nrev, garage: g, gerr: gerr, v: VERSION, ep: ep, lbk: +(P.getProperty('bk') || 0) });
+    return out({ data: upToDate ? null : merged, rev: nrev, garage: g, gerr: gerr, v: VERSION, ep: ep, lbk: +(P.getProperty('bk') || 0) });
   } catch (err) { return out({ error: String(err && err.message || err) }); }
   finally { if (lock) lock.releaseLock(); }
 }
