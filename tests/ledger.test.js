@@ -100,3 +100,14 @@ test('Accounts tab counts Garage costs by the same rules as the app', () => {
   d.cfg.gMode = 'from'; d.cfg.gFrom = '2026-01-01';
   eq(g.garageTx(d), [{ acc: 'tng', amt: -50 }, { acc: 'card', amt: -300 }], 'before the start date, skipped and typed-in entries are left out');
 });
+
+test('old repair records go from a device that never synced, and only there', () => {
+  const run = (tx, sent) => {
+    const c = vm.createContext({ LS: { getItem: () => sent }, S: { cfg: { u: 9 }, tx, del: {}, accs: [{ id: 'a1', name: 'Cash' }, { id: 'x', name: 'Restored account' }], rec: [{ id: 'mine', acc: 'a1' }, { id: 'old', acc: 'gone' }] } });
+    vm.runInContext(fn('dropOld') + '\ndropOld()', c); return [c.S.tx.length, c.S.accs.length, c.S.rec.map(r => r.id).join(), c.S.cfg.u, Object.keys(c.S.del).length];
+  };
+  const old = [{ id: 'fx780e0' }, { id: 'r:old:2026-12-14' }];
+  eq(run(old, null), [0, 1, 'mine', 0, 0]);
+  eq(run(old, '123'), [2, 2, 'mine,old', 9, 0]);                       // already synced: leave it alone
+  eq(run([...old, { id: 'real' }], null), [3, 2, 'mine,old', 9, 0]);   // holds records of its own: leave it alone
+});

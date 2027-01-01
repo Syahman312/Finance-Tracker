@@ -398,11 +398,15 @@ accs:[['a1','Cash','#22c55e'],['a2','Bank','#4f8cff']].map(([id,name,color])=>({
 S.bills=S.bills||[];S.buds=S.buds||[];S.govr=S.govr||[];S.fixed=S.fixed||[];S.rec=S.rec||[];S.pay=S.pay||[];S.rcm=S.rcm||[];S.recs=S.recs||[];S.goals=S.goals||[];
 // PayLater plans saved before 2026-12-07.13 kept the instalment count in nt; installments count with n
 S.rec.forEach(r=>{if(r.k=='ins'&&!r.n&&r.nt>0){r.n=r.nt;r.u=now()}});
+// before 2026-12-31.1 a new device filled itself with old repair records. If that is all it holds and it never synced, drop them here (no delete marks, so the real ledger is untouched)
+function dropOld(){const old=t=>/^fx780[ea]\d+$/.test(t.id);if(LS.getItem('ledger.sent')||!S.tx.some(old)||!S.tx.every(t=>old(t)||/^r:/.test(t.id)))return;
+S.tx=[];S.accs=S.accs.filter(a=>a.name!='Restored account');S.rec=S.rec.filter(r=>S.accs.some(a=>a.id==r.acc));S.cfg.u=0}
+dropOld();
 // restore accounts whose record vanished but whose transactions remain (never ones deleted on purpose)
 function fixOrph(){const A=new Set(S.accs.map(a=>a.id)),M={};S.tx.forEach(t=>[t.acc,t.to].forEach(id=>{if(id&&!A.has(id)&&!S.del[id])(M[id]=M[id]||[]).push(t)}));
 Object.entries(M).forEach(([id,T])=>{let n=id=='a1'?'Cash':'';T.some(t=>{const m=/^Transfer: (.+?) → (.+)$/.exec(t.desc||'');if(m)n=n||(t.acc==id?m[1]:m[2]);return n});S.accs.push({id,name:n||'Restored account',t:id=='a1'?'cash':'bank',color:id=='a1'?'#22c55e':'#4f8cff',open:0,u:now()});S.cfg.u=now()})}
 fixOrph();
-if(!S.cfg.fxth){S.accs.forEach(a=>{if(a.t=='invest'&&/tabung haji|^lth$/i.test(a.name||'')){a.t='th';a.u=now()}});S.cfg.fxth=1;S.cfg.u=now()}
+if(!S.cfg.fxth){S.accs.forEach(a=>{if(a.t=='invest'&&/tabung haji|^lth$/i.test(a.name||'')){a.t='th';a.u=now();S.cfg.u=now()}});S.cfg.fxth=1}
 S.cats.forEach(c=>{if(!c.ty)c.ty=(c.id=='c6'||/salary|income|bonus|interest|dividend|refund/i.test(c.name))?'i':'e'});
 if(!S.cats.some(c=>c.id=='cadj')&&!(S.del||{}).cadj)S.cats.push({id:'cadj',name:'Balance adjustment',i:'⚖️',color:'#94a3b8',ty:'e',u:0});[['cbc','Capital into business','💼','#6366f1','e'],['cbd','Drawings from business','💼','#22c55e','i']].forEach(([id,name,i,color,ty])=>{if(!S.cats.some(c=>c.id==id)&&!(S.del||{})[id])S.cats.push({id,name,i,color,ty,u:0})});
 S.shops=S.shops||[['s1','Shell','🐚'],['s2','Petronas','⛽'],['s3',"Lotus's",'🛒'],['s4','Shopee','🧡'],['s5','Grab','🚖'],['s6','Starbucks','☕']].map(([id,name,i])=>({id,name,i,color:'#94a3b8',u:0}));
