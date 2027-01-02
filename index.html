@@ -376,7 +376,7 @@ if(SPC&&!spaces().some(x=>x.id==SPC)){localStorage.removeItem('ledger.space');lo
 function spForget(id){Object.keys(localStorage).filter(k=>k.startsWith('sp.'+id+'.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe-'+id);indexedDB.deleteDatabase('ledger-store-'+id)}catch(e){}
 localStorage.setItem('ledger.spaces',JSON.stringify(spaces().filter(x=>x.id!=id)));if(localStorage.getItem('ledger.space')==id)localStorage.removeItem('ledger.space')}
 function spWipeAll(){spaces().forEach(x=>spForget(x.id));Object.keys(localStorage).filter(k=>k.startsWith('ledger.')||k.startsWith('sp.')).forEach(k=>localStorage.removeItem(k));try{indexedDB.deleteDatabase('ledger-safe');indexedDB.deleteDatabase('ledger-store')}catch(e){}}
-const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2027-01-01.1',LOGK='ledger.log';
+const K='ledger.data',CID='ledger.cid',ON='ledger.on',FM='application/vnd.google-apps.folder',APP_V='2027-01-02.1',LOGK='ledger.log';
 /* ===== ERROR LOG: the last 200 problems on this device; sent to the Sheet's "Log" tab when syncing ===== */
 const dev=()=>{const u=navigator.userAgent;return(/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?((u.match(/;\s*([^;)]+)\sBuild/)||[])[1]||'Android'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other')+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?' app':' browser')};
 const logs=()=>{try{return JSON.parse(LS.getItem(LOGK)||'[]')}catch(e){return[]}};let LOGLAST={};
@@ -398,59 +398,15 @@ accs:[['a1','Cash','#22c55e'],['a2','Bank','#4f8cff']].map(([id,name,color])=>({
 S.bills=S.bills||[];S.buds=S.buds||[];S.govr=S.govr||[];S.fixed=S.fixed||[];S.rec=S.rec||[];S.pay=S.pay||[];S.rcm=S.rcm||[];S.recs=S.recs||[];S.goals=S.goals||[];
 // PayLater plans saved before 2026-12-07.13 kept the instalment count in nt; installments count with n
 S.rec.forEach(r=>{if(r.k=='ins'&&!r.n&&r.nt>0){r.n=r.nt;r.u=now()}});
-// one-off repair (2026-12-07): the RM780 Factory Eyewear plan was booked twice on top of Maybank's own EzyPay lines. Runs once; synced like any edit
-if(!S.cfg.fx780){const T=id=>S.tx.find(x=>x.id==id),gone=(k,id)=>{if(S[k].some(x=>x.id==id)){S[k]=S[k].filter(x=>x.id!=id);S.del=S.del||{};S.del[id]=now()}};
- gone('tx','0zsflskmxd2hgnf');gone('rec','1968ud8mxd2hgnf');gone('tx','i:1qwxcgs-1');// extra RM70.20 interest (already in the RM175.80 bank charge), extra monthly payment, copy of the 9 Nov EzyPay payment
- const w=T('i:v8db6-1');if(w&&!w.tr)Object.assign(w,{tr:1,amt:70.85,to:'03lat0qmweq081f',cat:'',note:'EzyPay instalment 1/12 · Factory Eyewear',u:now()});// first instalment billed to the card, not a new expense
- const f=T('i:1trjlm3-1');if(f&&!f.note.includes('2/12')){f.note='EzyPay instalment 2/12 · Factory Eyewear';f.u=now()}
- // follow the card statement: Maybank bills each EzyPay instalment as principal + MGMT FEE every month, so the RM175.80 upfront charge becomes 12 x RM5.85 + 12 x RM8.80
- const E='03lat0qmweq081f',K='14go9xrmweq081f',d9=k=>{const x=new Date(2026,10+k,9);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-09'},ic=intCat();
- gone('tx','i:hu90g2-1');
- const fee=(p,nm,a,ds)=>ds.forEach((d,i)=>{if(!S.tx.some(x=>x.id==p+i))S.tx.push({id:p+i,date:d,acc:E,amt:-a,cat:ic,desc:nm+' interest ('+(i+1)+'/12)',note:'EzyPay MGMT FEE',u:now()})});
- fee('fx780e','Factory Eyewear',5.85,['2026-10-23',...[...Array(11)].map((_,i)=>d9(i))]);
- fee('fx780a','ACCA',8.80,['2026-10-23',...[...Array(11)].map((_,i)=>d9(i))]);
- // ACCA plan was also booked twice: card refund as income + a second expense on EzyPay
- gone('tx','i:13hv4nq-1');
- const p0=T('i:rdumif-1');if(p0&&!p0.bn)Object.assign(p0,{bn:{n:12,fee:0,int:105.6,inst:106.63},note:'Maybank MBB AL-IKHWAN 12 months × RM106.63 · interest RM105.60 · '+p0.note,u:now()});// same as the RM780 plan
- const r=T('i:5ro6a7-1');if(r&&!r.tr)Object.assign(r,{tr:1,acc:E,to:K,amt:1173.95,cat:'',note:'ACCA moved to EzyPay 12 months',u:now()});
- const a2=T('i:12z5s3a-1');if(a2&&!a2.tr)Object.assign(a2,{tr:1,amt:106.63,to:E,cat:'',note:'EzyPay instalment 1/12 · ACCA',u:now()});
- const a3=T('i:25ltsn-1');if(a3&&!a3.note.includes('2/12')){a3.note='EzyPay instalment 2/12 · ACCA';a3.u=now()}
- // recurring payments stop at the last instalment
- [['kwzx3ebmwvenfo2','2027-09-09'],['m1asutnmwveltjl','2027-09-09']].forEach(([id,e])=>{const x=S.rec.find(y=>y.id==id);if(x&&!x.end){x.end=e;x.u=now()}});
- S.cfg.fx780=1;S.cfg.u=now()}
-// second one-off: the old plan form was used on the ACCA card line, adding a second plan, its interest and Maybank-to-card payments that never happened
-if(!S.cfg.fx780b){const gone=(k,id)=>{if(S[k].some(x=>x.id==id)){S[k]=S[k].filter(x=>x.id!=id);S.del=S.del||{};S.del[id]=now()}};
- gone('tx','k4sfzf1mxd33o7v');['dnuwn56mxd33o7v','1968ud8mxd2hgnf'].forEach(id=>gone('rec',id));
- S.tx.filter(t=>/^r:(dnuwn56mxd33o7v|1968ud8mxd2hgnf):/.test(t.id)).forEach(t=>gone('tx',t.id));
- const r=S.tx.find(x=>x.id=='i:5ro6a7-1');if(r&&r.bn){delete r.bn;Object.assign(r,{tr:1,acc:'03lat0qmweq081f',to:'14go9xrmweq081f',amt:1173.95,cat:'',note:'ACCA moved to EzyPay 12 months',u:now()})}
- S.cfg.fx780b=1;S.cfg.u=now()}
-// third one-off: the two EzyPay plans move from Repeating to Installments, 12 from 9 Oct, the two already paid linked so they count and are not due again
-if(!S.cfg.fx780c){[['kwzx3ebmwvenfo2',['i:v8db6-1','i:1trjlm3-1']],['m1asutnmwveltjl',['i:12z5s3a-1','i:25ltsn-1']]].forEach(([id,paid])=>{const r=S.rec.find(x=>x.id==id);if(!r||r.k=='ins')return;
- Object.assign(r,{k:'ins',ty:'bn',n:12,nt:0,freq:'m',ev:1,start:'2026-10-09',end:'2027-09-09',u:now()});S.del=S.del||{};['2026-10-09','2026-11-09'].forEach(d=>S.del['r:'+id+':'+d]=now());
- paid.forEach(t=>{const x=S.tx.find(y=>y.id==t);if(x&&!x.rc){x.rc=id;x.u=now()}})});
- S.cfg.fx780c=1;S.cfg.u=now()}
-// Celcom iPhone plan: 36 x RM176 from Oct 2026 (Oct and Nov were paid before the plan was set up); Celcom internet item had gone missing
-if(!S.cfg.fxcel){const P='sf7dgjdmwfb4trq',r=S.rec.find(x=>x.id==P);if(r){Object.assign(r,{start:'2026-10-01',n:36,end:'',u:now()});['2026-10-01','2026-11-01'].forEach(d=>{if(!S.tx.some(x=>x.id=='r:'+P+':'+d))S.del['r:'+P+':'+d]=now()});['i:j5j993-1','i:36skc5-1'].forEach(id=>{const t=S.tx.find(x=>x.id==id);if(t){t.rc=P;t.u=now()}})}
-const C='swviwmimwfb9rq1';if(!S.rec.some(x=>x.id==C)){delete S.del[C];S.rec.push({id:C,k:'sub',name:'Postpaid Celcom',ty:'e',amt:106,acc:'14go9xrmweq081f',cat:'yju7004mwepsk03',freq:'m',ev:1,start:'2026-12-01',end:'',n:0,auto:true,on:true,u:now(),nt:0,to:''})}
-S.cfg.fxcel=1;S.cfg.u=now()}
-// Shopee Pay Later plans already running (from the Shopee bill screens, next due 1 Jan 2027): schedule only, earlier instalments count as paid; fixed ids so two devices do not both add them
-if(!S.cfg.fxshp){const SP='ddw4egomweq081h';if(S.accs.some(a=>a.id==SP)){S.del=S.del||{};const pf=(S.accs.find(a=>a.t=='bank')||S.accs.find(a=>!['card','loan','borrow','bnpl'].includes(a.t))||{}).id;
-[['shpesse','EsseHome shoe cabinet',29.83,'2026-11-01','2027-04-01',['2026-11-01','2026-12-01']],['shpv6a','Vention 6A cable',3.46,'2027-01-01','2027-06-01',[]],['shphdmi','Vention HDMI cable',1.14,'2026-10-01','2027-03-01',['2026-10-01','2026-11-01','2026-12-01']],['shpusb','Vention USB 4.0 cable',5,'2026-10-01','2027-03-01',['2026-10-01','2026-11-01','2026-12-01']]].forEach(([id,nm,v,st,en,pd])=>{
-if(S.rec.some(r=>r.id==id||(r.to==SP&&String(r.name||'').toLowerCase().startsWith(nm.toLowerCase())))||S.del[id])return;
-S.rec.push({id,k:'ins',name:nm+' · Shopee Pay Later',ty:'bn',amt:v,acc:pf,to:SP,cat:'',shop:'',freq:'m',ev:1,start:st,end:en,n:6,nt:0,on:true,auto:false,u:now()});pd.forEach(d=>S.del['r:'+id+':'+d]=now())})}
-S.cfg.fxshp=1;S.cfg.u=now()}
-// Netflix, iCloud and ASTRO had gone missing from Recurring; same ids so their past payments stay linked
-if(!S.cfg.fxsub){[['eksxu4tmwfb3pyz','Netflix',84.8,'3og3z3gmweq081f','ajnq0ramweq02i7','2026-11-14'],['u13ob88mwfb5qp7','Icloud',11.9,'3og3z3gmweq081f','yk1s3cmmweq081k','2026-12-04'],['dybyux9mwfb81k4','ASTRO',159,'umk7qmumwepsk02','4bnbxpymwepzm9t','2026-11-25']].forEach(([id,name,amt,acc,cat,start])=>{if(S.rec.some(x=>x.id==id))return;delete S.del[id];S.rec.push({id,k:'sub',name,ty:'e',amt,acc,cat,freq:'m',ev:1,start,end:'',n:0,auto:true,on:true,u:now(),nt:0,to:''})});
-S.cfg.fxsub=1;S.cfg.u=now()}
+// before 2027-01-02.1 a new device filled itself with old repair records. If that is all it holds and it never synced, drop them here (no delete marks, so the real ledger is untouched)
+function dropOld(){const old=t=>/^fx780[ea]\d+$/.test(t.id);if(LS.getItem('ledger.sent')||!S.tx.some(old)||!S.tx.every(t=>old(t)||/^r:/.test(t.id)))return;
+S.tx=[];S.accs=S.accs.filter(a=>a.name!='Restored account');S.rec=S.rec.filter(r=>S.accs.some(a=>a.id==r.acc));S.cfg.u=0}
+dropOld();
 // restore accounts whose record vanished but whose transactions remain (never ones deleted on purpose)
 function fixOrph(){const A=new Set(S.accs.map(a=>a.id)),M={};S.tx.forEach(t=>[t.acc,t.to].forEach(id=>{if(id&&!A.has(id)&&!S.del[id])(M[id]=M[id]||[]).push(t)}));
 Object.entries(M).forEach(([id,T])=>{let n=id=='a1'?'Cash':'';T.some(t=>{const m=/^Transfer: (.+?) → (.+)$/.exec(t.desc||'');if(m)n=n||(t.acc==id?m[1]:m[2]);return n});S.accs.push({id,name:n||'Restored account',t:id=='a1'?'cash':'bank',color:id=='a1'?'#22c55e':'#4f8cff',open:0,u:now()});S.cfg.u=now()})}
 fixOrph();
-if(!S.cfg.fxth){S.accs.forEach(a=>{if(a.t=='invest'&&/tabung haji|^lth$/i.test(a.name||'')){a.t='th';a.u=now()}});S.cfg.fxth=1;S.cfg.u=now()}
-// iPhone RM176 charges pay down the Celcom Phone Plan account: card -> plan transfers (card balance unchanged), and future ones post the same way
-if(!S.cfg.fxcel2){const K='14go9xrmweq081f',P='sf7dgjdmwfb4trq',c=S.accs.find(a=>/^celcom phone plan$/i.test((a.name||'').trim()));if(c){
-S.tx.filter(t=>t.rc==P&&!t.tr&&t.acc==K).forEach(t=>Object.assign(t,{tr:1,to:c.id,amt:Math.abs(t.amt),cat:'',u:now()}));
-const r=S.rec.find(x=>x.id==P);if(r)Object.assign(r,{ty:'bn',to:c.id,u:now()});S.cfg.fxcel2=1;S.cfg.u=now()}}
+if(!S.cfg.fxth){S.accs.forEach(a=>{if(a.t=='invest'&&/tabung haji|^lth$/i.test(a.name||'')){a.t='th';a.u=now();S.cfg.u=now()}});S.cfg.fxth=1}
 S.cats.forEach(c=>{if(!c.ty)c.ty=(c.id=='c6'||/salary|income|bonus|interest|dividend|refund/i.test(c.name))?'i':'e'});
 if(!S.cats.some(c=>c.id=='cadj')&&!(S.del||{}).cadj)S.cats.push({id:'cadj',name:'Balance adjustment',i:'⚖️',color:'#94a3b8',ty:'e',u:0});[['cbc','Capital into business','💼','#6366f1','e'],['cbd','Drawings from business','💼','#22c55e','i']].forEach(([id,name,i,color,ty])=>{if(!S.cats.some(c=>c.id==id)&&!(S.del||{})[id])S.cats.push({id,name,i,color,ty,u:0})});
 S.shops=S.shops||[['s1','Shell','🐚'],['s2','Petronas','⛽'],['s3',"Lotus's",'🛒'],['s4','Shopee','🧡'],['s5','Grab','🚖'],['s6','Starbucks','☕']].map(([id,name,i])=>({id,name,i,color:'#94a3b8',u:0}));
@@ -2945,7 +2901,7 @@ return`<details class="card" style="margin:6px 0;padding:10px 12px" ${j==0?'open
 <small>On plans: ${money(pl)} · owed on this account now: ${money(ow)}.${ow-pl>0.5?' The difference is spending with no plan. Add a plan to it (Pay in 1 month or more) to see it here.':''}</small>${addB}`}
 /* a plan started before it was in Ledger (purchase already counted in the balance): only the schedule is added, no new expense; instalments before the next one count as paid */
 function bnOld(aid){const a=acc(aid),d=new Date(),nx=new Date(d.getFullYear(),d.getMonth()+1,1).ymd();$('#m').innerHTML=`<div><h3>➕ Plan already running · ${esc(a.name)}</h3><small style="display:block;margin-bottom:6px">For a purchase already in Ledger. Adds only the monthly schedule, no new expense.</small>
-<small>Item</small><input id="bo_n" placeholder="e.g. EsseHome shoe cabinet"><div class="two"><div><small>Monthly amount (RM)</small><input id="bo_v" type="number" step="0.01" inputmode="decimal"></div><div><small>Total months</small><input id="bo_t" type="number" inputmode="numeric" value="6"></div></div>
+<small>Item</small><input id="bo_n" placeholder="e.g. Shoe cabinet"><div class="two"><div><small>Monthly amount (RM)</small><input id="bo_v" type="number" step="0.01" inputmode="decimal"></div><div><small>Total months</small><input id="bo_t" type="number" inputmode="numeric" value="6"></div></div>
 <div class="two"><div><small>Next one to pay is no.</small><input id="bo_k" type="number" inputmode="numeric" value="1"></div><div><small>Its due date</small><input id="bo_d" type="date" value="${nx}"></div></div>
 <small>Example: the next bill shows [3/6] → total 6, next no. 3. Earlier ones count as paid.</small><button onclick="bnOldSave('${aid}')">Save plan</button><button class="s" onclick="closeM()">Cancel</button></div>`;$('#m').className='modal show'}
 function bnOldSave(aid){const a=acc(aid),nm=$('#bo_n').value.trim(),v=+$('#bo_v').value,n=parseInt($('#bo_t').value),k=parseInt($('#bo_k').value),d=$('#bo_d').value;
