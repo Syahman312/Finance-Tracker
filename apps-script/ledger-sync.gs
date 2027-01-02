@@ -1,6 +1,6 @@
 // LEDGER SYNC — paste into Extensions > Apps Script of a NEW Google Sheet (e.g. "Ledger Data")
 const KEY = 'change-this-secret';   // old way in: must match "Secret key" in the app. Once every device uses Sign in with Google, set it to '' to switch it off
-const CLIENT_ID = '';   // turns on Sign in with Google: paste your Google Client ID (the same one as in Ledger's Settings)
+const CLIENT_ID = '224850589575-oc1nt21ggd9ok12eqpv64uf97tuqv0ba.apps.googleusercontent.com';   // turns on Sign in with Google: paste your Google Client ID (the same one as in Ledger's Settings)
 // Who may sign in: the "Members" tab (email, name, role, active). It is made on first use with you as owner.
 // role: owner (everything), edit (add and change records), view (read only). active FALSE locks that person out at once.
 

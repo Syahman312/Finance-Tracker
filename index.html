@@ -882,7 +882,7 @@ function shopId(){const n=($('#f_shop').value||'').trim();if(!n)return'';let h=S
 if(!h){h={id:uid(),name:n,i:'🏷️',color:'#94a3b8',u:now()};S.shops.push(h)}return h.id}
 const SU='ledger.sheet',SK='ledger.key',SSN='ledger.sess';
 /* this ledger's own script link and Google Client ID, so a new device only needs Sign in with Google. Not secret: only Gmail accounts in the sheet's Members tab get in */
-const MY_SU='',MY_CID='';if(!SPC){if(MY_SU&&!LS.getItem(SU))LS.setItem(SU,MY_SU);if(MY_CID&&!LS.getItem('ledger.cid'))LS.setItem('ledger.cid',MY_CID)}
+const MY_SU='',MY_CID='224850589575-oc1nt21ggd9ok12eqpv64uf97tuqv0ba.apps.googleusercontent.com';if(!SPC){if(MY_SU&&!LS.getItem(SU))LS.setItem(SU,MY_SU);if(MY_CID&&!LS.getItem('ledger.cid'))LS.setItem('ledger.cid',MY_CID)}
 /* ===== SYNC ===== */
 let LASTERR='';const SCRIPT_V='2026-12-30.1';let oldScript=false;
 async function post(u,body){const ss_=LS.getItem(SSN);if(ss_&&u==LS.getItem(SU))body={...body,sess:ss_};let r;try{r=await fetch(u,{method:'POST',body:JSON.stringify(body)})}catch(e){throw new Error('No connection to the script. Check the internet and that the Web App URL is right.')}
